@@ -591,3 +591,34 @@ def test_edit_field_normal_edit_after_approve_audits_user_edit(session, make_job
     assert "user edit" in last_event.detail
 
 
+def test_approve_blocked_after_consumed_approval(session, make_job):
+    app, job = make_ready_app(session, make_job)
+    prev = save_preview(session, app, sample_payload())
+    approval = application_preview.approve(session, app, prev.payload_sha256)
+    assert consume_approval(session, approval.id, payload_sha256=prev.payload_sha256) is True
+
+    # Approaching the click: status may still read Approved or have been reset by hand.
+    session.refresh(app)
+    app.status = Status.READY_FOR_REVIEW
+    session.add(app)
+    session.commit()
+
+    before = len(session.exec(select(Approval).where(Approval.application_id == app.id)).all())
+    with pytest.raises(application_preview.PreviewError, match="already submitted"):
+        application_preview.approve(session, app, prev.payload_sha256)
+    after = len(session.exec(select(Approval).where(Approval.application_id == app.id)).all())
+    assert after == before
+
+
+def test_prepare_returns_409_after_consumed_approval(client, session, make_job):
+    app, job = make_ready_app(session, make_job)
+    prev = save_preview(session, app, sample_payload())
+    approval = application_preview.approve(session, app, prev.payload_sha256)
+    assert consume_approval(session, approval.id, payload_sha256=prev.payload_sha256) is True
+
+    before = len(session.exec(select(ApplicationPreview).where(ApplicationPreview.application_id == app.id)).all())
+    resp = client.post(f"/api/review/{app.id}/prepare")
+    assert resp.status_code == 409
+    assert "already submitted or submitting" in resp.json()["detail"].lower()
+    after = len(session.exec(select(ApplicationPreview).where(ApplicationPreview.application_id == app.id)).all())
+    assert after == before

@@ -112,12 +112,7 @@ def draft_field(
     if app is None:
         raise HTTPException(404, "Application not found")
 
-    latest_appr = session.exec(
-        select(Approval)
-        .where(Approval.application_id == application_id)
-        .order_by(Approval.id.desc())
-    ).first()
-    if latest_appr is not None and latest_appr.consumed_at is not None:
+    if application_preview.has_consumed_approval(session, application_id):
         raise HTTPException(409, "already submitted or submitting")
 
     newest = application_preview.latest_preview(session, application_id)
@@ -185,6 +180,8 @@ def prepare(application_id: int, request: Request, session: SessionDep):
     app = session.get(Application, application_id)
     if app is None:
         raise HTTPException(404, "Application not found")
+    if application_preview.has_consumed_approval(session, application_id):
+        raise HTTPException(409, "already submitted or submitting")
 
     settings_path = getattr(request.app.state, "settings_path", None)
     if settings_path is None:

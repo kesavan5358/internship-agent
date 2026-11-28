@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import logging
 import os
 from pathlib import Path
@@ -50,8 +51,15 @@ def new_session_token(path: Path) -> str:
     return token
 
 
+@asynccontextmanager
+async def lifespan(_app):
+    yield
+    # Let an in-progress submit finish (bounded) before the API process exits.
+    apply_runner.shutdown()
+
+
 def create_app(engine: Engine, token: str, ai_providers=None) -> FastAPI:
-    app = FastAPI()
+    app = FastAPI(lifespan=lifespan)
     app.state.engine = engine
     app.state.ai_providers = ai_providers
     app.state.discovery_lock = Lock()

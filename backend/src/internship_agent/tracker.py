@@ -21,6 +21,7 @@ class Status(StrEnum):
     OFFER = "Offer"
 
 
+# "auto" may never approve or submit (see TRANSITIONS); asserted in tests/test_tracker.py.
 ACTORS = {"user", "system", "auto"}
 
 
@@ -32,6 +33,11 @@ class DuplicateApplication(ValueError):
     pass
 
 
+def has_consumed_approval(session: Session, application_id: int) -> bool:
+    # A consumed approval means the employer submit click may already have happened.
+    return session.exec(select(Approval.id).where(Approval.application_id == application_id, Approval.consumed_at.is_not(None))).first() is not None
+
+
 TRANSITIONS = {
     (Status.DISCOVERED, Status.EVALUATED): ACTORS,
     (Status.EVALUATED, Status.CV_PREPARED): ACTORS,
@@ -41,9 +47,8 @@ TRANSITIONS = {
     # submission authority; an unattended path needs a future scoped opt-in policy.
     (Status.READY_FOR_REVIEW, Status.APPROVED): {"user"},
     (Status.APPROVED, Status.READY_FOR_REVIEW): {"user", "system"},
-    # System submit requires a recorded, unconsumed Approval for the exact
-    # payload hash and consumes it via application_preview.consume_approval.
-    # No submission adapter exists yet (Package F).
+    # System submit is recorded only after apply_runner consumed the user Approval for this exact
+    # payload hash (consume_approval, right before the click). Human approval is always required.
     (Status.APPROVED, Status.SUBMITTED): {"user", "system"},
     (Status.DISCOVERED, Status.SUBMITTED): {"user"},
     (Status.EVALUATED, Status.SUBMITTED): {"user"},
@@ -65,18 +70,23 @@ def transition(
     from_status = app.status
     if actor not in TRANSITIONS.get((from_status, to), set()):
         raise IllegalTransition(f"{actor} cannot move {from_status} to {to}")
+    if from_status == Status.APPROVED and to == Status.READY_FOR_REVIEW and has_consumed_approval(session, app.id):
+        raise IllegalTransition("Submission may already have been sent; verify on the employer portal, then mark it Submitted")
     # System submit gate (Package E1): requires an already claimed (consumed)
-    # approval for the exact payload hash, and matching unblocked newest preview.
+    # approval for the exact payload hash, plus any unblocked preview that recorded that
+    # same payload. A newer preview must not invalidate the payload already submitted.
     if actor == "system" and to == Status.SUBMITTED:
         if not payload_sha256:
             raise IllegalTransition("System submit needs an approved payload")
-        newest_preview = session.exec(
-            select(ApplicationPreview)
-            .where(ApplicationPreview.application_id == app.id)
-            .order_by(ApplicationPreview.id.desc())
+        matching_preview = session.exec(
+            select(ApplicationPreview).where(
+                ApplicationPreview.application_id == app.id,
+                ApplicationPreview.payload_sha256 == payload_sha256,
+                ApplicationPreview.blocker.is_(None),
+            )
         ).first()
-        if newest_preview is None or newest_preview.payload_sha256 != payload_sha256 or newest_preview.blocker is not None:
-            raise IllegalTransition("Application preview is missing, modified, or blocked")
+        if matching_preview is None:
+            raise IllegalTransition("No unblocked preview matches the claimed payload")
         approval = session.exec(
             select(Approval)
             .where(

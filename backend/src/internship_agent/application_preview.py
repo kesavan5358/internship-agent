@@ -9,7 +9,7 @@ from sqlmodel import Session, select, update
 from . import tracker
 from .db import utcnow
 from .models import Application, ApplicationPreview, Approval, Job, VerifiedAnswer
-from .tracker import Status
+from .tracker import Status, has_consumed_approval
 
 
 class PreviewError(Exception):
@@ -105,12 +105,7 @@ def edit_field(
     if app_obj is None:
         raise PreviewError("Application not found")
 
-    latest_appr = session.exec(
-        select(Approval)
-        .where(Approval.application_id == application_id)
-        .order_by(Approval.id.desc())
-    ).first()
-    if latest_appr is not None and latest_appr.consumed_at is not None:
+    if has_consumed_approval(session, application_id):
         raise PreviewError("already submitted or submitting")
 
     newest = latest_preview(session, application_id)
@@ -187,6 +182,8 @@ def approve(session: Session, app: Application | int, payload_sha256: str) -> Ap
     app_obj = app if isinstance(app, Application) else session.get(Application, app)
     if app_obj is None:
         raise PreviewError("Application not found")
+    if has_consumed_approval(session, app_obj.id):
+        raise PreviewError("already submitted or submitting")
     if app_obj.status != Status.READY_FOR_REVIEW:
         raise PreviewError(f"Application is not ready for review (status: {app_obj.status})")
 

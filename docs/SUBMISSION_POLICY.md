@@ -13,47 +13,66 @@ The user's tick is the explicit submission approval. The agent finds, tailors, p
 
 - **Approval consumed once, right before submit click**: Approval rows are strictly single-use. The submit runner validates and consumes the approval row atomically immediately before triggering the browser's form submission button. If the claim cannot be consumed (already consumed or voided), the submission is aborted.
   - Citation: `backend/src/internship_agent/application_preview.py:199-212` (`consume_approval()` sets `consumed_at` atomically where `consumed_at IS NULL` and `voided_at IS NULL`)
-  - Citation: `backend/src/internship_agent/apply_runner.py:253-257` (`claim()` in `submit_one` consumes approval right before browser submission)
-  - Citation: `backend/src/internship_agent/apply_runner.py:547-550` (`submit_form` executes `before_submit()` claim callback directly before locating and clicking the submit button)
+  - Citation: `backend/src/internship_agent/apply_runner.py:294-301` (`claim()` in `submit_one` consumes approval right before browser submission)
+  - Citation: `backend/src/internship_agent/apply_runner.py:601-609` (`submit_form` executes `before_submit()` claim callback directly before locating and clicking the submit button)
 
 - **Changed form, stale preview, or blocker voids approval and returns to review**: If the live ATS or board form fields have changed since preview generation, if associated document files/hashes were modified, or if an inspection blocker is detected, the runner refuses to submit, voids any pending approval, records the reason, and returns the application to `Ready for Review`. Under P3 repair behaviour, `fill_failed` (input/select interaction failure) and `receipt_dir_unsafe` (symlinked or insecure receipt path) also return the application to review before any approval is claimed.
-  - Citation: `backend/src/internship_agent/apply_runner.py:70-93` (`_back_to_review()` reverts application status to `Ready for Review` with blocker detail)
-  - Citation: `backend/src/internship_agent/apply_runner.py:168-185` (Step 1: checks `preview.payload_sha256 == approval.payload_sha256`; on mismatch or blocker returns to review)
-  - Citation: `backend/src/internship_agent/apply_runner.py:208-237` (Step 3: checks document existence and file SHA-256 match; returns to review on mismatch)
-  - Citation: `backend/src/internship_agent/apply_runner.py:240-247` (`receipt_dir_unsafe` returns application to review before claim is invoked)
-  - Citation: `backend/src/internship_agent/apply_runner.py:314-326` (Step 5: `blocked`, `form_changed`, or `fill_failed` status returns application to review)
-  - Citation: `backend/src/internship_agent/apply_runner.py:384-388` (verifies live form shape `(key, label, required)` matches preview payload shape)
-  - Citation: `backend/src/internship_agent/apply_runner.py:543-545` (`submit_form` returns `fill_failed` before claim callback if form fields fail to fill)
+  - Citation: `backend/src/internship_agent/apply_runner.py:111-134` (`_back_to_review()` reverts application status to `Ready for Review` with blocker detail)
+  - Citation: `backend/src/internship_agent/apply_runner.py:212-226` (Step 1: checks `preview.payload_sha256 == approval.payload_sha256`; on mismatch or blocker returns to review)
+  - Citation: `backend/src/internship_agent/apply_runner.py:248-278` (Step 3: checks document existence and file SHA-256 match; returns to review on mismatch)
+  - Citation: `backend/src/internship_agent/apply_runner.py:281-287` (`receipt_dir_unsafe` returns application to review before claim is invoked)
+  - Citation: `backend/src/internship_agent/apply_runner.py:369-381` (Step 5: `blocked`, `form_changed`, or `fill_failed` status returns application to review)
+  - Citation: `backend/src/internship_agent/apply_runner.py:438-441` (verifies live form shape `(key, label, required)` matches preview payload shape)
+  - Citation: `backend/src/internship_agent/apply_runner.py:597-600` (`submit_form` returns `fill_failed` before claim callback if form fields fail to fill)
 
-- **Unconfirmed submit moves to Needs You and is never retried**: If a submission was dispatched but post-submit verification does not conclusively detect confirmation text or URL change, the application is transitioned to the `Needs you` outcome and never automatically retried to avoid duplicate applications.
-  - Citation: `backend/src/internship_agent/apply_runner.py:328-341` (handles `unconfirmed` outcome, records receipt screenshot, audits `submit_unconfirmed`, returns `needs_you`)
-  - Citation: `backend/src/internship_agent/apply_runner.py:573-584` (verifies URL change or confirmation keywords; otherwise returns `SubmitOutcome("unconfirmed", ...)`)
+- **Unconfirmed submit moves to Needs You and is never retried**: If a submission was dispatched but post-submit verification does not conclusively detect confirmation, the application moves to the `Needs you` outcome and is never automatically retried to avoid duplicate applications. `is_confirmed()` requires the final URL to differ from the form URL and match `CONFIRM_URL` (`/confirmation`, `/confirmed`, `/thank-you`, `/thanks`, `/success`, `/submitted`, `/application-received`, or `?submitted=true` / `?success=true` / `?applied=1`), or the page body to contain a confirmation phrase such as "thank you for applying", "application submitted", or "application received". It returns False when a blocker is present, when visible field errors exist (`[aria-invalid=true]`, `.error`, `.field-error`, `.invalid-feedback`), when the submit button is still visible, or when the final URL looks like `login`/`signin`/`sso`/`oauth`/`error`. A form-less confirmation page is not treated as an `unsupported` blocker.
+  - Citation: `backend/src/internship_agent/apply_runner.py:71-81` (`is_confirmed()` rules and confirmation phrases)
+  - Citation: `backend/src/internship_agent/apply_runner.py:383-395` (handles `unconfirmed` outcome, records receipt screenshot, audits `submit_unconfirmed`, returns `needs_you`)
+  - Citation: `backend/src/internship_agent/apply_runner.py:627-655` (`submit_form` collects blocker, visible errors, visible submit button, then calls `is_confirmed()`)
+
+- **Claimed payload is recorded even if a newer preview arrives**: The system-submit gate in `tracker.transition` accepts the transition when *any* unblocked preview for the application stores the claimed payload hash, so a preview created after the user's approval (or after the click) cannot invalidate the payload that was actually submitted. The consumed, non-voided approval for the same hash remains mandatory.
+  - Citation: `backend/src/internship_agent/tracker.py:75-98` (claimed-payload preview lookup plus consumed approval check)
+
+- **Record failure after the click moves to Needs You as `submit_record_failed`**: The receipt path and the `Submitted` transition commit atomically. If that record fails, the receipt write is rolled back, a `submit_unconfirmed` audit row with `record_failed` detail is committed, and the runner returns `RunResult(app_id, "needs_you", "submit_record_failed")`; because the approval is already consumed it is never retried.
+  - Citation: `backend/src/internship_agent/apply_runner.py:345-367` (atomic receipt + transition, rollback, committed audit, `submit_record_failed`)
+
+- **Consumed approval is terminal for automation**: Once any approval is consumed, `approve()`, `POST /api/review/{id}/prepare`, field edits/drafts, document generation/resume, and any `Approved` -> `Ready for Review` transition (from any caller, enforced in `tracker.transition`) are refused with a 409 or `IllegalTransition`.
+  - Citation: `backend/src/internship_agent/tracker.py` (`has_consumed_approval()` and the guard in `transition()`)
+  - Citation: `backend/src/internship_agent/application_preview.py` (`has_consumed_approval()`; guards in `edit_field()` and `approve()`)
+  - Citation: `backend/src/internship_agent/review_api.py` (409 guards in `draft_field()` and `prepare()`)
+  - Citation: `backend/src/internship_agent/documents.py` (`_invalidate()`, `generate_document()`, `resume_document()`)
+  - Reconciliation: the user checks the employer portal; if the submission went through, PATCH status `Submitted`; if not, apply manually on the portal and then mark `Submitted`. There is no automated retry or reset path.
 
 - **Post-claim browser crash moves to Needs You as submit_unconfirmed and is never retried**: If browser execution raises an exception after the approval claim has already succeeded (`claimed["v"] is True`), the runner records an audit log entry for `submit_unconfirmed` with the exception text, leaves the application status as `Approved`, and returns `RunResult(app_id, "needs_you", "submit_unconfirmed")`. Because the approval was already consumed, subsequent runner iterations will never re-select or retry the application, and `GET /api/review/needs-you` lists the application with reason `submit_unconfirmed`. If an exception occurs before the claim (`claimed["v"] is False`), `submit_error` is audited, approval remains unconsumed, and the application is flagged as `needs_you`.
-  - Citation: `backend/src/internship_agent/apply_runner.py:288-293` (`browser_submit`/`board_submit` exception after claim audits `submit_unconfirmed`, returns `needs_you`, never retried)
+  - Citation: `backend/src/internship_agent/apply_runner.py:333-342` (`browser_submit`/`board_submit` exception after claim audits `submit_unconfirmed`, returns `needs_you`, never retried)
 
 ## 2. Throttling, Concurrency & Safety Controls
 
 The execution environment enforces hard limits on submission velocity and concurrency:
 
 - **Single runner lock**: Submissions are serialized by an exclusive process lock (`.apply-runner.lock` via non-blocking `fcntl.flock`). Multiple concurrent runner invocations fail immediately with `RunnerBusy`.
-  - Citation: `backend/src/internship_agent/apply_runner.py:603-606` (`fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)`)
+  - Citation: `backend/src/internship_agent/apply_runner.py:676-680` (`fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)`)
+
+- **Graceful stop finishes the current submit**: `apply_runner._stop` is checked at the top of every runner iteration and after the minimum-gap wait, so no new application starts after a stop is requested. The API lifespan calls `apply_runner.shutdown()` (joins for up to 120s), and the autopilot's SIGTERM handler sets the same event; when a claim is in flight (`in_flight` set) the current submission is allowed to finish before exit, otherwise `SystemExit(143)` is raised immediately.
+  - Citation: `backend/src/internship_agent/apply_runner.py:660-689` and `backend/src/internship_agent/apply_runner.py:760-803` (stop checks, `in_flight` lock window, `shutdown()`)
+  - Citation: `backend/src/internship_agent/main.py:54-58` (`lifespan` joins `apply_runner.shutdown()`)
+  - Citation: `backend/src/internship_agent/automation.py:64-68` (`sigterm_handler` stops after an in-flight submit, exits 143 when idle)
 
 - **Paused global switch**: The `paused` configuration flag instantly halts all pending submission processing.
   - Citation: `backend/src/internship_agent/settings.py:21` (`paused: bool = False`)
-  - Citation: `backend/src/internship_agent/apply_runner.py:612-614` (`if getattr(settings, "paused", False): break`)
+  - Citation: `backend/src/internship_agent/apply_runner.py:687-692` (stop check then `if getattr(settings, "paused", False): break`)
 
 - **Daily cap**: Submissions are strictly bounded by `daily_cap` (default 10) per UTC calendar day.
   - Citation: `backend/src/internship_agent/settings.py:19` (`daily_cap: int = Field(default=10, ge=1, le=100)`)
-  - Citation: `backend/src/internship_agent/apply_runner.py:619-628` (counts `Status.SUBMITTED` events since UTC midnight; halts when cap reached)
+  - Citation: `backend/src/internship_agent/apply_runner.py:697-705` (counts `Status.SUBMITTED` events since UTC midnight; halts when cap reached)
 
 - **Minimum gap spacing**: The runner enforces a mandatory wait interval (`min_gap_seconds`, default 300s) between consecutive employer submissions.
   - Citation: `backend/src/internship_agent/settings.py:22` (`min_gap_seconds: int = Field(default=300, ge=0, le=86400)`)
-  - Citation: `backend/src/internship_agent/apply_runner.py:652-662` (computes elapsed time since last submit event and sleeps for remaining duration)
+  - Citation: `backend/src/internship_agent/apply_runner.py:760-765` (computes elapsed time since last submit event and sleeps for remaining duration)
 
 - **Enabled adapters defaults to mock only**: Only explicitly enabled adapters in `settings.application.enabled_adapters` may submit forms. By default, only `"mock"` is enabled. Any application targeting an un-enabled adapter is skipped and flagged as `needs_you`.
   - Citation: `backend/src/internship_agent/settings.py:20` (`enabled_adapters: list[...] = Field(default_factory=lambda: ["mock"])`)
-  - Citation: `backend/src/internship_agent/apply_runner.py:191-196` (checks adapter against `settings.enabled_adapters`; returns `needs_you` with reason `adapter_disabled`)
+  - Citation: `backend/src/internship_agent/apply_runner.py:231-236` (checks adapter against `settings.enabled_adapters`; returns `needs_you` with reason `adapter_disabled`)
 
 ## 3. Hard Safety Limits (Never Built)
 

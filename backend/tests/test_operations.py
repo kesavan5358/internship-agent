@@ -3,8 +3,29 @@ import pytest
 from fastapi.testclient import TestClient
 from internship_agent.main import create_app
 from internship_agent.db import utcnow
+from internship_agent import application_preview
 from internship_agent.models import Application
-from internship_agent.tracker import create_application
+from internship_agent.tracker import Status, create_application, transition
+
+
+PAYLOAD = {
+    "adapter": "mock",
+    "apply_url": "https://example.test/apply",
+    "fields": [
+        {"key": "first_name", "label": "First Name", "required": True, "value": "Alice", "source": "fact"},
+    ],
+}
+
+
+def approved_application(session, make_job):
+    job = make_job()
+    app = create_application(session, job)
+    for to in (Status.EVALUATED, Status.CV_PREPARED, Status.READY_FOR_REVIEW):
+        transition(session, app, to, "system")
+    prev = application_preview.save_preview(session, app, PAYLOAD)
+    approval = application_preview.approve(session, app, prev.payload_sha256)
+    session.refresh(app)
+    return app, approval, prev
 
 
 @pytest.fixture
@@ -111,3 +132,36 @@ def test_applications_default_shows_only_pursued(client, session, make_job):
     assert [row['job_id'] for row in client.get('/api/applications').json()] == [submitted_high.id, submitted_low.id]
     assert evaluated.id in [row['job_id'] for row in client.get('/api/applications?status=Evaluated').json()]
     assert {row['job_id'] for row in client.get('/api/applications?pursuing=false').json()} == {evaluated.id, submitted_low.id, submitted_high.id}
+
+
+def test_patch_back_to_review_after_consumed_approval_returns_409(client, session, make_job):
+    app, approval, prev = approved_application(session, make_job)
+    assert application_preview.consume_approval(session, approval.id, payload_sha256=prev.payload_sha256) is True
+
+    resp = client.patch(f"/api/applications/{app.id}", json={"status": "Ready for Review"})
+    assert resp.status_code == 409
+    assert "Submission may already have been sent" in resp.json()["detail"]
+    session.refresh(app)
+    assert app.status == Status.APPROVED
+
+
+def test_patch_back_to_review_with_unconsumed_approval_returns_200(client, session, make_job):
+    app, approval, prev = approved_application(session, make_job)
+
+    resp = client.patch(f"/api/applications/{app.id}", json={"status": "Ready for Review"})
+    assert resp.status_code == 200
+    session.refresh(app)
+    session.refresh(approval)
+    assert app.status == Status.READY_FOR_REVIEW
+    assert approval.voided_at is not None
+
+
+def test_patch_submitted_after_consumed_approval_returns_200(client, session, make_job):
+    app, approval, prev = approved_application(session, make_job)
+    assert application_preview.consume_approval(session, approval.id, payload_sha256=prev.payload_sha256) is True
+
+    resp = client.patch(f"/api/applications/{app.id}", json={"status": "Submitted"})
+    assert resp.status_code == 200
+    session.refresh(app)
+    assert app.status == Status.SUBMITTED
+    assert app.applied_at is not None

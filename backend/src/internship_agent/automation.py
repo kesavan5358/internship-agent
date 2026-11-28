@@ -3,6 +3,7 @@ import argparse
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 import fcntl
+import functools
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -58,6 +59,13 @@ def _has_pending_document_task(session: Session, job_id: int, kind: str) -> bool
         except (json.JSONDecodeError, TypeError, KeyError):
             continue
     return False
+
+
+def sigterm_handler(signum, frame):
+    apply_runner._stop.set()
+    # Mid-submit we finish the current application, then stop.
+    if not apply_runner.in_flight.is_set():
+        raise SystemExit(128 + signum)
 
 
 def run_cycle(
@@ -338,6 +346,11 @@ def main(args=None):
         settings_path=settings_path,
         sources_path=sources_path,
         providers=None,
+        runner=functools.partial(
+            apply_runner.run_pending,
+            stop=apply_runner._stop,
+            sleep=apply_runner._stop.wait,
+        ),
     )
     print(json.dumps(asdict(report), separators=(",", ":"), ensure_ascii=False))
 

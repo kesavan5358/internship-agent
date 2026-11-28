@@ -5,6 +5,7 @@ import hashlib
 import http.server
 import json
 from pathlib import Path
+import signal
 import threading
 
 import pytest
@@ -858,6 +859,30 @@ def test_pending_ai_task_skipped_and_not_requeued(engine, session, tmp_path, mon
     assert attempted_kinds == []
     assert report2.docs_generated == 0
 
+
+
+def test_sigterm_handler_exits_immediately_when_idle():
+    apply_runner._stop.clear()
+    apply_runner.in_flight.clear()
+    try:
+        with pytest.raises(SystemExit) as exc:
+            automation.sigterm_handler(signal.SIGTERM, None)
+        assert exc.value.code == 143
+        assert apply_runner._stop.is_set()
+    finally:
+        apply_runner._stop.clear()
+        apply_runner.in_flight.clear()
+
+
+def test_sigterm_handler_lets_current_submit_finish_when_in_flight():
+    apply_runner._stop.clear()
+    apply_runner.in_flight.set()
+    try:
+        assert automation.sigterm_handler(signal.SIGTERM, None) is None
+        assert apply_runner._stop.is_set()
+    finally:
+        apply_runner._stop.clear()
+        apply_runner.in_flight.clear()
 
 
 def test_shared_discovery_lock_blocks_scheduler(engine, tmp_path):

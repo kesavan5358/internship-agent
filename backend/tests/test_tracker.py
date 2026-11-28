@@ -7,6 +7,7 @@ from sqlmodel import select
 from internship_agent.db import utcnow
 from internship_agent.models import Application, ApplicationEvent, ApplicationPreview, Approval, AuditLog
 from internship_agent.tracker import (
+    TRANSITIONS,
     DuplicateApplication,
     IllegalTransition,
     Status as S,
@@ -175,13 +176,20 @@ def test_auto_cannot_submit_approved_application(session, make_job):
 
 
 def test_system_can_invalidate_stale_approval_but_not_approve(session, make_job):
-    app = approved(session, make_job())
+    app = create_application(session, make_job())
+    walk(session, app, TO_REVIEW)
+    transition(session, app, S.APPROVED, actor="user")
+    stale = Approval(application_id=app.id, payload_sha256="d" * 64)
+    session.add(stale)
+    session.commit()
     n_events = len(session.exec(select(ApplicationEvent)).all())
     with pytest.raises(IllegalTransition):
         transition(session, app, S.APPROVED, actor="system")
     assert len(session.exec(select(ApplicationEvent)).all()) == n_events
     transition(session, app, S.READY_FOR_REVIEW, actor="system", detail="stale inputs")
     assert app.status == S.READY_FOR_REVIEW
+    session.refresh(stale)
+    assert stale.voided_at is not None
 
 
 @pytest.mark.parametrize("extra", [[], [S.INTERVIEW]])
@@ -198,17 +206,16 @@ def test_regenerate_cv_from_review(session, make_job):
 
 
 def test_back_to_review_voids_open_approval(session, make_job):
-    app = approved(session, make_job())
+    app = create_application(session, make_job())
+    walk(session, app, TO_REVIEW)
+    transition(session, app, S.APPROVED, actor="user")
     open_appr = Approval(application_id=app.id, payload_sha256="a" * 64)
-    used_appr = Approval(application_id=app.id, payload_sha256="b" * 64, consumed_at=utcnow())
-    session.add_all([open_appr, used_appr])
+    session.add(open_appr)
     session.commit()
     transition(session, app, S.READY_FOR_REVIEW, actor="user", detail="edited cover letter")
     session.refresh(open_appr)
-    session.refresh(used_appr)
     assert app.status == S.READY_FOR_REVIEW
     assert open_appr.voided_at is not None
-    assert used_appr.voided_at is None
 
 
 def test_duplicate_application_blocked(session, make_job):
@@ -250,3 +257,34 @@ def test_unsubmitted_applications_are_not_similar(session, make_job):
     create_application(session, make_job(company="CPX", title="GRC Intern"))
     repost = make_job(company="CPX", title="GRC Intern", location="Abu Dhabi")
     assert recent_similar_applications(session, repost) == []
+
+
+def test_consumed_approval_blocks_return_to_review(session, make_job):
+    app = approved(session, make_job())
+    n_events = len(session.exec(select(ApplicationEvent)).all())
+    with pytest.raises(IllegalTransition, match="Submission may already have been sent"):
+        transition(session, app, S.READY_FOR_REVIEW, actor="system")
+    session.refresh(app)
+    assert app.status == S.APPROVED
+    assert len(session.exec(select(ApplicationEvent)).all()) == n_events
+    assert all(a.voided_at is None for a in session.exec(select(Approval).where(Approval.application_id == app.id)).all())
+
+
+def test_unconsumed_approval_allows_return_to_review_and_voids_it(session, make_job):
+    app = create_application(session, make_job())
+    walk(session, app, TO_REVIEW)
+    transition(session, app, S.APPROVED, actor="user")
+    open_appr = Approval(application_id=app.id, payload_sha256="a" * 64)
+    session.add(open_appr)
+    session.commit()
+    transition(session, app, S.READY_FOR_REVIEW, actor="system", detail="stale inputs")
+    session.refresh(open_appr)
+    assert app.status == S.READY_FOR_REVIEW
+    assert open_appr.voided_at is not None
+
+
+def test_auto_actor_cannot_approve_or_submit():
+    for (_, to), actors in TRANSITIONS.items():
+        if to in (S.APPROVED, S.SUBMITTED):
+            assert "auto" not in actors
+    assert TRANSITIONS[(S.READY_FOR_REVIEW, S.APPROVED)] == {"user"}

@@ -14,6 +14,7 @@ from .matching import Settings as MatchSettings
 
 class ApplySettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # "auto" is kept for schema compatibility only; employer submission always needs a user Approval.
     mode: Literal["review", "auto"] = "review"
     auto_min_score: float = Field(default=60, ge=0, le=100)
     daily_cap: int = Field(default=10, ge=1, le=100)

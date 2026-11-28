@@ -7,7 +7,7 @@ from sqlmodel import select
 from internship_agent import ai, documents, factcheck
 from internship_agent.db import utcnow
 from internship_agent.document_schemas import TailoredCV
-from internship_agent.models import AITask, Application, Document, ProfileFact
+from internship_agent.models import AITask, Application, Approval, Document, ProfileFact
 from internship_agent.tracker import create_application, transition, Status
 
 
@@ -150,3 +150,36 @@ def test_queue_completion_api_and_ready_download(engine, session, setup_doc):
     doc = client.get(f"/api/jobs/{job.id}/documents").json()[0]
     assert doc["status"] == "ready"
     assert client.get(doc["downloads"]["docx"]).status_code == 200
+
+
+def test_approved_application_with_consumed_approval_freezes_documents(session, setup_doc):
+    job, app, payload, judge, root, _ = setup_doc
+    app.status = Status.APPROVED
+    session.add(app)
+    session.add(Approval(application_id=app.id, payload_sha256="a" * 64, consumed_at=utcnow()))
+    session.commit()
+
+    with pytest.raises(documents.DocumentError, match="documents are frozen"):
+        documents.generate_document(session, job, "cv", root)
+    session.refresh(app)
+    assert app.status == Status.APPROVED
+
+
+def test_resume_returns_409_for_consumed_approval(engine, session, setup_doc):
+    from fastapi.testclient import TestClient
+    from internship_agent.main import create_app
+    job, app, _, _, root, _ = setup_doc
+    app.status = Status.APPROVED
+    session.add(app)
+    session.add(Approval(application_id=app.id, payload_sha256="a" * 64, consumed_at=utcnow()))
+    doc = Document(job_id=job.id, kind="cv", version=1)
+    session.add(doc)
+    session.commit()
+    session.refresh(doc)
+
+    web = create_app(engine, "token", ai_providers={})
+    web.state.document_root = root
+    client = TestClient(web, base_url="http://127.0.0.1", headers={"X-Session-Token": "token"})
+    response = client.post(f"/api/documents/{doc.id}/resume")
+    assert response.status_code == 409
+    assert "documents are frozen" in response.json()["detail"]

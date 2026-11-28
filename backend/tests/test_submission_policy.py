@@ -275,7 +275,7 @@ def test_e1_system_submit_wrong_hash_raises_unchanged(session, make_job):
     assert len(session.exec(select(ApplicationEvent)).all()) == n_events
 
 
-def test_e1_system_submit_stale_new_preview_raises_unchanged(session, make_job):
+def test_e1_system_submit_records_claimed_payload_despite_newer_preview(session, make_job):
     app, job = _ready_app(session, make_job)
     preview = save_preview(session, app, _payload())
     approval = _approve(session, app, preview)
@@ -287,15 +287,12 @@ def test_e1_system_submit_stale_new_preview_raises_unchanged(session, make_job):
     ])
     save_preview(session, app, new_payload)
 
-    before_status = app.status
-    n_events = len(session.exec(select(ApplicationEvent)).all())
-    with pytest.raises(IllegalTransition):
-        transition(session, app, Status.SUBMITTED, actor="system", payload_sha256=preview.payload_sha256)
+    # The submit click already happened for the claimed payload, so recording it must not be
+    # blocked by a preview that arrived afterwards.
+    transition(session, app, Status.SUBMITTED, actor="system", payload_sha256=preview.payload_sha256)
     session.refresh(app)
-    session.refresh(approval)
-    assert app.status == before_status == Status.APPROVED
-    assert app.applied_at is None
-    assert len(session.exec(select(ApplicationEvent)).all()) == n_events
+    assert app.status == Status.SUBMITTED
+    assert app.applied_at is not None
 
 
 def test_e1_system_submit_preview_blocker_raises(session, make_job):

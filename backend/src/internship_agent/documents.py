@@ -12,7 +12,7 @@ from .document_schemas import CoverLetter, TailoredCV, validate_cv_titles
 from .models import AITask, Application, Document, Job
 from .preparation import get_confirmed_contact
 from .profile import confirmed_facts
-from .tracker import Status, transition
+from .tracker import Status, has_consumed_approval, transition
 
 
 class DocumentError(ValueError):
@@ -40,6 +40,8 @@ def _app(session, job_id):
 
 
 def _invalidate(session, app):
+    if app and app.status == Status.APPROVED and has_consumed_approval(session, app.id):
+        raise DocumentError("Submission may already have been sent; documents are frozen")
     if app and app.status == Status.APPROVED:
         transition(session, app, Status.READY_FOR_REVIEW, "system", "Document inputs changed; approval invalidated")
     if app and app.status == Status.READY_FOR_REVIEW:
@@ -208,6 +210,8 @@ def generate_document(session, job, kind, root, providers=None):
         raise DocumentError("Evaluate the job before generating documents")
     if app.status in {Status.SUBMITTED, Status.INTERVIEW, Status.REJECTED, Status.OFFER}:
         raise DocumentError("Submitted application documents are immutable")
+    if has_consumed_approval(session, app.id):
+        raise DocumentError("Submission may already have been sent; documents are frozen")
     facts = [f for f in confirmed_facts(session) if f.kind != "contact"]
     if not facts:
         raise DocumentError("Confirm candidate facts before generating documents")
@@ -240,6 +244,9 @@ def resume_document(session, doc, root):
     the document stage that still needs them. Duplicate queue submission remains
     a conflict: callers use this service instead.
     """
+    app = _app(session, doc.job_id)
+    if app is not None and has_consumed_approval(session, app.id):
+        raise DocumentError("Submission may already have been sent; documents are frozen")
     _can_complete(session, doc)
     _current(session, doc)
     latest = session.exec(select(Document).where(

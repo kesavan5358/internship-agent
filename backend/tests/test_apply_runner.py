@@ -11,12 +11,12 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlmodel import Session, select
 
-from internship_agent import application_preview
+from internship_agent import application_preview, apply_runner, review_api
 from internship_agent.application_preview import latest_preview, save_preview
-from internship_agent.apply_runner import RunnerBusy, SubmitOutcome, run_pending, submit_one
+from internship_agent.apply_runner import RunnerBusy, SubmitOutcome, is_confirmed, run_pending, submit_one
 from internship_agent.db import utcnow
 from internship_agent.main import create_app
-from internship_agent.models import Application, Approval, AuditLog, Document
+from internship_agent.models import Application, ApplicationPreview, Approval, AuditLog, Document
 from internship_agent.settings import ApplySettings, Settings, save_settings
 from internship_agent.tracker import Status, create_application, transition
 
@@ -866,5 +866,246 @@ def test_19_browser_submit_exception_before_claim_submit_error(session, engine, 
     assert len(matching_audit) >= 1
     assert "simulated crash before claim" in matching_audit[0].detail_redacted
     assert len(server.received_posts) == 0
+
+
+# 20 pre-click stale blocking: a new preview saved before before_submit() makes claim() False,
+# so nothing is submitted, the approval stays unconsumed and the app stays Approved.
+def test_20_new_preview_before_claim_blocks_submit(session, engine, tmp_path, make_job):
+    app, preview, approval, doc, _ = setup_app_and_docs(
+        session, make_job, tmp_path, None, rel_pdf="documents/cv20.pdf"
+    )
+    settings = ApplySettings(enabled_adapters=["greenhouse"], min_gap_seconds=0)
+
+    def stale_before_claim(form_url, fields, files, receipt_to, before_submit):
+        newer_payload = json.loads(preview.payload_json)
+        newer_payload["fields"] = list(newer_payload["fields"]) + [
+            {"key": "extra", "label": "Extra", "required": False, "value": "val", "source": "fact"}
+        ]
+        save_preview(session, app, newer_payload)
+        claimed = before_submit()
+        assert claimed is False
+        return SubmitOutcome("not_claimed", None, None)
+
+    result = submit_one(session, app, root=tmp_path, settings=settings, browser_submit=stale_before_claim)
+    assert result.outcome == "skipped"
+    assert result.reason == "not_claimed"
+
+    session.refresh(app)
+    session.refresh(approval)
+    assert app.status == Status.APPROVED
+    assert approval.consumed_at is None
+
+
+# 21 post-click: a newer preview saved AFTER the claim does not block recording the claimed
+# payload; the claimed preview gets the receipt and the newer preview stays without one.
+def test_21_new_preview_after_claim_still_records_claimed_payload(session, engine, tmp_path, make_job):
+    app, preview, approval, doc, _ = setup_app_and_docs(
+        session, make_job, tmp_path, None, rel_pdf="documents/cv21.pdf"
+    )
+    settings = ApplySettings(enabled_adapters=["greenhouse"], min_gap_seconds=0)
+
+    def submit_then_new_preview(form_url, fields, files, receipt_to, before_submit):
+        receipt_to = Path(receipt_to)
+        receipt_to.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        receipt_to.write_bytes(b"receipt")
+        assert before_submit() is True
+        newer_payload = json.loads(preview.payload_json)
+        newer_payload["fields"] = list(newer_payload["fields"]) + [
+            {"key": "extra", "label": "Extra", "required": False, "value": "val", "source": "fact"}
+        ]
+        save_preview(session, app, newer_payload)
+        return SubmitOutcome("submitted", None, receipt_to)
+
+    result = submit_one(session, app, root=tmp_path, settings=settings, browser_submit=submit_then_new_preview)
+    assert result.outcome == "submitted"
+
+    session.expire_all()
+    assert session.get(Application, app.id).status == Status.SUBMITTED
+    claimed = session.get(ApplicationPreview, preview.id)
+    assert claimed.receipt_path is not None
+    newer = latest_preview(session, app.id)
+    assert newer is not None
+    assert newer.payload_sha256 != preview.payload_sha256
+    assert newer.receipt_path is None
+
+
+# 22 if the post-click transition fails, the receipt is rolled back and a committed
+# submit_unconfirmed/record_failed audit row explains the needs_you outcome.
+def test_22_record_failure_rolls_back_and_audits_committed(
+    session, engine, tmp_path, make_job, monkeypatch
+):
+    app, preview, approval, doc, _ = setup_app_and_docs(
+        session, make_job, tmp_path, None, rel_pdf="documents/cv22.pdf"
+    )
+    settings = ApplySettings(enabled_adapters=["greenhouse"], min_gap_seconds=0)
+    real_transition = apply_runner.transition
+
+    def failing_transition(sess, application, to, actor, detail="", *, payload_sha256=None):
+        if to == Status.SUBMITTED:
+            raise RuntimeError("simulated transition failure")
+        return real_transition(sess, application, to, actor, detail, payload_sha256=payload_sha256)
+
+    monkeypatch.setattr(apply_runner, "transition", failing_transition)
+
+    def submit_ok(form_url, fields, files, receipt_to, before_submit):
+        receipt_to = Path(receipt_to)
+        receipt_to.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        receipt_to.write_bytes(b"receipt")
+        assert before_submit() is True
+        return SubmitOutcome("submitted", None, receipt_to)
+
+    result = submit_one(session, app, root=tmp_path, settings=settings, browser_submit=submit_ok)
+    assert result.outcome == "needs_you"
+    assert result.reason == "submit_record_failed"
+
+    session.refresh(app)
+    session.refresh(preview)
+    assert app.status == Status.APPROVED
+    assert preview.receipt_path is None
+
+    with Session(engine) as fresh:
+        audits = fresh.exec(select(AuditLog).where(AuditLog.action == "submit_unconfirmed")).all()
+        matching = [a for a in audits if a.target == f"application:{app.id}"]
+        assert len(matching) == 1
+        assert "record_failed" in matching[0].detail_redacted
+
+    session.refresh(approval)
+    assert approval.consumed_at is not None
+    needs = review_api.list_needs_you(session)
+    assert any(i["application_id"] == app.id and i["reason"] == "submit_unconfirmed" for i in needs)
+
+
+# 23 a pre-set stop event means run_pending returns immediately and never launches a browser.
+def test_23_stop_preset_returns_empty_without_browser(session, engine, tmp_path, make_job):
+    setup_app_and_docs(session, make_job, tmp_path, None, rel_pdf="documents/cv23.pdf")
+    settings_path = tmp_path / "settings.json"
+    save_settings(
+        settings_path,
+        Settings(application=ApplySettings(enabled_adapters=["greenhouse"], min_gap_seconds=0)),
+    )
+    stop = threading.Event()
+    stop.set()
+
+    def fail_browser(*args, **kwargs):
+        pytest.fail("browser_submit must not be called when stop is already set")
+
+    results = run_pending(engine, root=tmp_path, settings_path=settings_path,
+                          browser_submit=fail_browser, stop=stop)
+    assert results == []
+
+
+# 24 a stop raised during the first submit finishes that app, then leaves the second approved
+# with its approval unconsumed.
+def test_24_stop_during_first_submit_leaves_second_approved(session, engine, tmp_path, make_job):
+    app1, preview1, approval1, detach1, _ = setup_app_and_docs(
+        session, make_job, tmp_path, None, rel_pdf="documents/cv24a.pdf"
+    )
+    app2, preview2, approval2, detach2, _ = setup_app_and_docs(
+        session, make_job, tmp_path, None, rel_pdf="documents/cv24b.pdf",
+        form_path="greenhouse.html?app=2",
+    )
+    del detach1, detach2
+
+    settings_path = tmp_path / "settings.json"
+    save_settings(
+        settings_path,
+        Settings(application=ApplySettings(enabled_adapters=["greenhouse"], min_gap_seconds=0)),
+    )
+    stop = threading.Event()
+
+    def submit_and_stop(form_url, fields, files, receipt_to, before_submit):
+        receipt_to = Path(receipt_to)
+        receipt_to.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        receipt_to.write_bytes(b"receipt")
+        assert before_submit() is True
+        stop.set()
+        return SubmitOutcome("submitted", None, receipt_to)
+
+    results = run_pending(engine, root=tmp_path, settings_path=settings_path,
+                          browser_submit=submit_and_stop, stop=stop)
+    assert len(results) == 1
+    assert results[0].application_id == app1.id
+    assert results[0].outcome == "submitted"
+
+    session.expire_all()
+    assert session.get(Application, app1.id).status == Status.SUBMITTED
+    assert session.get(Application, app2.id).status == Status.APPROVED
+    second_approval = session.get(Approval, approval2.id)
+    assert second_approval.consumed_at is None
+
+
+# 25 the apply_run worker thread is non-daemon and shutdown() joins it.
+def test_25_apply_run_thread_is_not_daemon_and_shutdown_joins(engine, tmp_path, monkeypatch):
+    settings_path = tmp_path / "settings.json"
+    save_settings(settings_path, Settings())
+    started = threading.Event()
+
+    def stub_run_pending(eng, *, root, settings_path, stop=None, sleep=None):
+        started.set()
+        if stop is not None:
+            stop.wait(5)
+        return []
+
+    monkeypatch.setattr(apply_runner, "run_pending", stub_run_pending)
+    fastapi_app = create_app(engine, TOKEN)
+    fastapi_app.state.document_root = tmp_path
+    fastapi_app.state.settings_path = settings_path
+    client = TestClient(fastapi_app, base_url="http://127.0.0.1", headers={"X-Session-Token": TOKEN})
+
+    try:
+        res = client.post("/api/apply/run")
+        assert res.status_code == 200
+        assert res.json() == {"started": True}
+        assert started.wait(5) is True
+
+        worker = apply_runner._thread
+        assert worker is not None
+        assert worker.daemon is False
+        apply_runner.shutdown(timeout=5)
+        assert worker.is_alive() is False
+    finally:
+        apply_runner.shutdown(timeout=5)
+        apply_runner._stop.clear()
+        apply_runner._thread = None
+
+
+# 26 is_confirmed unit rules
+@pytest.mark.parametrize(
+    "form_url, final_url, body_text, kwargs",
+    [
+        (
+            "http://ats.test/submit",
+            "http://ats.test/submit",
+            "Application received\nThank you for applying!",
+            {},
+        ),
+        ("http://ats.test/apply", "http://ats.test/apply/thanks", "", {}),
+        ("http://ats.test/apply", "http://ats.test/apply?submitted=true", "", {}),
+    ],
+)
+def test_26_is_confirmed_positives(form_url, final_url, body_text, kwargs):
+    assert is_confirmed(
+        form_url, final_url, body_text,
+        blocker=None, has_errors=False, submit_visible=False, **kwargs
+    ) is True
+
+
+@pytest.mark.parametrize(
+    "form_url, final_url, body_text, blocker, has_errors, submit_visible",
+    [
+        ("http://ats.test/apply", "http://ats.test/apply", "Success!", None, False, False),
+        ("http://ats.test/apply", "http://ats.test/apply", "Thank you for visiting", None, False, False),
+        ("http://ats.test/apply", "http://ats.test/login?next=x", "Thank you for applying", None, False, False),
+        ("http://ats.test/apply", "http://ats.test/apply/thanks", "", None, True, False),
+        ("http://ats.test/apply", "http://ats.test/apply/thanks", "", None, False, True),
+        ("http://ats.test/apply", "http://ats.test/apply", "Application received", "captcha", False, False),
+        ("http://ats.test/apply", "http://ats.test/apply/step-2", "", None, False, False),
+    ],
+)
+def test_26_is_confirmed_negatives(form_url, final_url, body_text, blocker, has_errors, submit_visible):
+    assert is_confirmed(
+        form_url, final_url, body_text,
+        blocker=blocker, has_errors=has_errors, submit_visible=submit_visible,
+    ) is False
 
 

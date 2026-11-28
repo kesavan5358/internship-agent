@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import json
 from pathlib import Path
+import re
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -38,6 +39,46 @@ class SubmitOutcome:
 
 class RunnerBusy(Exception):
     pass
+
+
+# Graceful stop: the API lifespan/SIGTERM handler sets _stop; in_flight marks a claimed
+# submit so a signal lets the current application finish instead of abandoning it.
+_stop = threading.Event()
+in_flight = threading.Event()
+_thread: threading.Thread | None = None
+
+BAD_URL = re.compile(r"\b(login|log-in|signin|sign-in|sign_in|sso|oauth|error)\b", re.IGNORECASE)
+CONFIRM_URL = re.compile(
+    r"/(confirmation|confirmed|thank-?you|thanks|success|submitted|application-received)(?:[/?#.]|$)"
+    r"|[?&](submitted|success|applied)=(true|1)\b",
+    re.IGNORECASE,
+)
+CONFIRM_PHRASES = (
+    "thank you for applying",
+    "thanks for applying",
+    "application submitted",
+    "application received",
+    "application has been received",
+    "application has been submitted",
+    "we have received your application",
+    "we’ve received your application",
+    "we've received your application",
+    "your application has been submitted",
+    "your application has been received",
+)
+
+
+def is_confirmed(form_url, final_url, body_text, *, blocker, has_errors, submit_visible) -> bool:
+    """True only when the post-click page is a real confirmation, not the same form."""
+    if blocker or has_errors or submit_visible:
+        return False
+    final_url = final_url or ""
+    if BAD_URL.search(final_url):
+        return False
+    if final_url != form_url and CONFIRM_URL.search(final_url):
+        return True
+    text = (body_text or "").lower()
+    return any(phrase in text for phrase in CONFIRM_PHRASES)
 
 
 def _sha256_file(path: Path) -> str:
@@ -308,8 +349,18 @@ def submit_one(
             rel_receipt = str(receipt_to)
         preview.receipt_path = rel_receipt
         session.add(preview)
-        session.commit()
-        transition(session, app, Status.SUBMITTED, "system", "Submitted by runner", payload_sha256=payload_hash)
+        # transition() commits the receipt and the status atomically; if recording fails the
+        # click already happened, so roll the receipt back and ask the user to verify.
+        try:
+            transition(session, app, Status.SUBMITTED, "system", "Submitted by runner", payload_sha256=payload_hash)
+        except Exception as exc:
+            session.rollback()
+            security.audit(
+                session, "system", "submit_unconfirmed", f"application:{app_id}",
+                f"record_failed receipt={rel_receipt}: {exc}",
+            )
+            session.commit()
+            return RunResult(app_id, "needs_you", "submit_record_failed")
         security.audit(session, "system", "submit_submitted", f"application:{app_id}", "submitted")
         session.commit()
         session.refresh(app)
@@ -573,12 +624,29 @@ def submit_form(form_url, fields, files, receipt_to, before_submit) -> SubmitOut
             except Exception:
                 pass
 
-            url_changed = page.url != form_url
             try:
                 body_text = page.inner_text("body").lower()
             except Exception:
                 body_text = ""
-            confirmed = url_changed or any(w in body_text for w in ("thank", "received", "submitted", "success"))
+            post_blocker = detect_blocker(page)
+            if post_blocker == "unsupported":
+                # A confirmation page legitimately has no form inputs; only a real
+                # captcha/login wall should veto confirmation here.
+                post_blocker = None
+            try:
+                has_errors = page.locator(
+                    "[aria-invalid=true]:visible, .error:visible, .field-error:visible, .invalid-feedback:visible"
+                ).count() > 0
+            except Exception:
+                has_errors = True
+            try:
+                submit_visible = page.locator("form button[type=submit], form input[type=submit]").first.is_visible()
+            except Exception:
+                submit_visible = True
+            confirmed = is_confirmed(
+                form_url, page.url, body_text,
+                blocker=post_blocker, has_errors=has_errors, submit_visible=submit_visible,
+            )
 
             page.screenshot(path=str(receipt_to), full_page=True)
 
@@ -598,21 +666,27 @@ def run_pending(
     board_submit: Callable | None = None,
     sleep=time.sleep,
     now=utcnow,
+    stop: threading.Event | None = None,
 ) -> list[RunResult]:
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     lock_path = root / ".apply-runner.lock"
     lock_file = open(lock_path, "w")
+    holds_in_flight = False
     try:
         try:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (BlockingIOError, OSError):
             raise RunnerBusy("Runner is busy")
+        in_flight.set()
+        holds_in_flight = True
 
         results: list[RunResult] = []
         handled_candidates: set[int] = set()
 
         while True:
+            if stop is not None and stop.is_set():
+                break
             settings = load_settings(settings_path).application
             if getattr(settings, "paused", False):
                 break
@@ -687,6 +761,8 @@ def run_pending(
                 wait = (last_event.at + timedelta(seconds=settings.min_gap_seconds) - current_now).total_seconds()
                 if wait > 0:
                     sleep(wait)
+            if stop is not None and stop.is_set():
+                break
 
             with Session(engine) as s:
                 app_obj = s.get(Application, candidate_id)
@@ -703,6 +779,8 @@ def run_pending(
 
         return results
     finally:
+        if holds_in_flight:
+            in_flight.clear()
         try:
             fcntl.flock(lock_file, fcntl.LOCK_UN)
         except Exception:
@@ -718,12 +796,20 @@ _run_lock = threading.Lock()
 router = APIRouter(prefix="/api")
 
 
+def shutdown(timeout: float = 120) -> None:
+    """Ask the runner to stop after the current app and wait for it (bounded)."""
+    _stop.set()
+    if _thread is not None:
+        _thread.join(timeout)
+
+
 @router.post("/apply/run")
 def apply_run(request: Request):
-    global _running, _last_results
+    global _running, _last_results, _thread
     if not _run_lock.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="runner already running")
     _running = True
+    _stop.clear()
 
     def worker():
         global _running, _last_results
@@ -735,7 +821,10 @@ def apply_run(request: Request):
             settings_path = getattr(request.app.state, "settings_path", None)
             if settings_path is None:
                 settings_path = Path(__file__).resolve().parents[3] / "data" / "settings.json"
-            res = run_pending(engine, root=root, settings_path=settings_path)
+            res = run_pending(
+                engine, root=root, settings_path=settings_path,
+                stop=_stop, sleep=_stop.wait,
+            )
             _last_results = [asdict(r) for r in res]
         except Exception as exc:
             _last_results = [{"error": str(exc)}]
@@ -743,8 +832,9 @@ def apply_run(request: Request):
             _running = False
             _run_lock.release()
 
-    thread = threading.Thread(target=worker, daemon=True)
-    thread.start()
+    # Non-daemon so process shutdown can join an in-progress submit instead of killing it.
+    _thread = threading.Thread(target=worker, name="apply-runner", daemon=False)
+    _thread.start()
     return {"started": True}
 
 
