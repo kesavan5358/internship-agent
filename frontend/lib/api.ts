@@ -25,6 +25,12 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export function apiTarget(path: string) {
+  // Validate the configured origin even in proxy mode so a malformed
+  // NEXT_PUBLIC_BACKEND_URL still fails closed instead of being ignored.
+  const origin = backendUrl();
+  return process.env.NEXT_PUBLIC_API_PROXY === "1" ? path : origin + path;
+}
 export function getToken() {
   return typeof window === "undefined"
     ? ""
@@ -53,7 +59,7 @@ export async function request<T>(
     headers.set("Content-Type", "application/json");
   let response: Response;
   try {
-    response = await fetch(backendUrl() + path, {
+    response = await fetch(apiTarget(path), {
       ...init,
       headers,
       cache: "no-store",

@@ -1061,6 +1061,15 @@ footer {
     gap: 12px;
     flex-wrap: wrap;
   }
+  .job-row > div {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .review-field-actions {
+    width: 100%;
+  }
+  .review-field-actions button {
+    flex: 1 1 auto;
+  }
   .job-row .tag {
     display: inline-block;
     font-size: 12px;
@@ -1406,7 +1415,9 @@ footer {
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
 }
 .field-sensitive-note,
 .field-draft-error {

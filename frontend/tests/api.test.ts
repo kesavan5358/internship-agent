@@ -112,3 +112,58 @@ it("fetches a document blob with authentication before downloading", async () =>
   expect(click).toHaveBeenCalled();
   expect(URL.createObjectURL).toHaveBeenCalled();
 });
+it("uses a relative /api path when the server enables the proxy", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_PROXY", "1");
+  try {
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("[]"));
+    await request("/api/jobs?company=ACME");
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("/api/jobs?company=ACME");
+    expect(new Headers(init?.headers).get("x-session-token")).toBe(
+      "local-test-token",
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it("downloads an authenticated blob through the relative proxy", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_PROXY", "1");
+  try {
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new Blob(["PDF"])));
+    Object.defineProperty(URL, "createObjectURL", {
+      value: vi.fn(() => "blob:proxy-document"),
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: vi.fn(),
+      configurable: true,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await downloadDocument(12, "pdf");
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("/api/documents/12/download/pdf");
+    expect(new Headers(init?.headers).get("x-session-token")).toBe(
+      "local-test-token",
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it("keeps the absolute loopback origin when the proxy flag is off", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_PROXY", "0");
+  try {
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("[]"));
+    await request("/api/jobs?company=ACME");
+    expect(fetcher.mock.calls[0][0]).toBe(
+      "http://127.0.0.1:8000/api/jobs?company=ACME",
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
