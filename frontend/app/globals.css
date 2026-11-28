@@ -947,7 +947,7 @@ footer {
     margin-left: 27px;
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .shell {
     display: block;
   }
@@ -980,16 +980,20 @@ footer {
   }
   nav {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 4px;
-    margin-top: 18px;
-    padding: 6px;
+    margin-top: 14px;
+    padding: 4px 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
     scroll-padding-inline: 8px;
   }
   .nav {
-    padding: 9px 12px;
+    padding: 8px 12px;
     font-size: 12px;
     flex-shrink: 0;
+    flex-wrap: nowrap;
+    white-space: nowrap;
     gap: 6px;
     min-height: 44px;
   }
@@ -1011,7 +1015,7 @@ footer {
     display: none;
   }
   .topbar {
-    height: 55px;
+    height: 52px;
     padding: 0 16px;
   }
   .content {
