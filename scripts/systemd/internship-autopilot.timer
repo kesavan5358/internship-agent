@@ -1,0 +1,10 @@
+[Unit]
+Description=Internship Agent Autopilot Timer
+
+[Timer]
+OnCalendar=*-*-* 08..22/3:00:00 Asia/Dubai
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

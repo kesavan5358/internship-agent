@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Indeed Apply - Step 2: Resume (Changed)</title>
+</head>
+<body>
+  <div id="indeed-apply-widget">
+    <h1>Add a resume for the employer</h1>
+    <form action="/apply/step3" method="GET">
+      <div>
+        <label for="resume">Resume / CV *</label>
+        <input type="file" id="resume" name="resume" required>
+      </div>
+      <div>
+        <label for="portfolio_url">Portfolio Link *</label>
+        <input type="url" id="portfolio_url" name="portfolio_url" required>
+      </div>
+      <button type="submit" class="continue-btn">Continue</button>
+      <a href="/cancel" aria-label="Close">Cancel</a>
+    </form>
+  </div>
+  <script>
+    document.querySelector('form').addEventListener('submit', () => {
+      const resumeInput = document.getElementById('resume');
+      if (resumeInput && resumeInput.files && resumeInput.files.length > 0) {
+        sessionStorage.setItem('resume_filename', resumeInput.files[0].name);
+      }
+    });
+  </script>
+</body>
+</html>

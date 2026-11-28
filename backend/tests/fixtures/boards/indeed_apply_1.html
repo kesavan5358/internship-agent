@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Indeed Apply - Step 1: Contact</title>
+</head>
+<body>
+  <div id="indeed-apply-widget">
+    <h1>Add your contact information</h1>
+    <form action="/apply/step2" method="GET">
+      <div>
+        <label for="full_name">Full Name *</label>
+        <input type="text" id="full_name" name="full_name" required>
+      </div>
+      <div>
+        <label for="email">Email *</label>
+        <input type="email" id="email" name="email" required>
+      </div>
+      <div>
+        <label for="phone_number">Phone number *</label>
+        <input type="tel" id="phone_number" name="phone_number" required>
+      </div>
+      <button type="submit" class="continue-btn">Continue</button>
+      <a href="/cancel" aria-label="Close">Cancel</a>
+    </form>
+  </div>
+  <script>
+    document.querySelector('form').addEventListener('submit', () => {
+      sessionStorage.setItem('full_name', document.getElementById('full_name').value);
+      sessionStorage.setItem('email', document.getElementById('email').value);
+      sessionStorage.setItem('phone_number', document.getElementById('phone_number').value);
+    });
+  </script>
+</body>
+</html>

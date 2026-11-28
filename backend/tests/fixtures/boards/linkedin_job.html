@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Acme Corp - Software Engineering Intern</title>
+  <style>
+    .hidden { display: none !important; }
+    .jobs-easy-apply-modal { border: 1px solid #ccc; padding: 20px; background: #fff; width: 500px; margin: 20px auto; position: relative; }
+    .discard-dialog { border: 1px solid red; background: #fee; padding: 10px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Software Engineering Intern - Acme Corp</h1>
+  <div class="job-actions">
+    <button type="button" class="jobs-apply-button" aria-label="Easy Apply to Software Engineering Intern">Easy Apply</button>
+  </div>
+
+  <div class="jobs-easy-apply-modal hidden" role="dialog" aria-labelledby="modal-title">
+    <button type="button" class="artdeco-modal__dismiss" aria-label="Dismiss">✕</button>
+
+    <div class="discard-dialog hidden" id="discard-dialog">
+      <p>Discard application?</p>
+      <button type="button" class="discard-btn" data-control-name="discard_application_confirm_btn">Discard</button>
+      <button type="button" class="cancel-btn" id="discard-cancel">Cancel</button>
+    </div>
+
+    <div id="flow-content">
+      <div class="step-container" data-step="1" id="step-1">
+        <h2>Contact info</h2>
+        <div>
+          <label for="first_name">First Name *</label>
+          <input type="text" id="first_name" name="first_name" required>
+        </div>
+        <div>
+          <label for="last_name">Last Name *</label>
+          <input type="text" id="last_name" name="last_name" required>
+        </div>
+        <div>
+          <label for="email">Email address *</label>
+          <input type="email" id="email" name="email" required>
+        </div>
+        <div>
+          <label for="phone">Phone number *</label>
+          <input type="tel" id="phone" name="phone" required>
+        </div>
+        <button type="button" class="next-btn" aria-label="Continue to next step">Next</button>
+      </div>
+
+      <div class="step-container hidden" data-step="2" id="step-2">
+        <h2>Resume</h2>
+        <div>
+          <label for="resume">Resume / CV *</label>
+          <input type="file" id="resume" name="resume" required>
+        </div>
+        <button type="button" class="next-btn" aria-label="Continue to next step">Next</button>
+      </div>
+
+      <div class="step-container hidden" data-step="3" id="step-3">
+        <h2>Additional Questions & Review</h2>
+        <div>
+          <label for="work_auth">Are you authorized to work in UAE? *</label>
+          <select id="work_auth" name="work_auth" required>
+            <option value="">Select an option</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+        <fieldset>
+          <legend>Will you require visa sponsorship? *</legend>
+          <label><input type="radio" name="sponsorship" value="Yes" required> Yes</label>
+          <label><input type="radio" name="sponsorship" value="No" required> No</label>
+        </fieldset>
+        <div>
+          <label><input type="checkbox" id="follow-company" name="follow-company" checked> Follow Acme Corp</label>
+        </div>
+        <button type="button" class="submit-btn" aria-label="Submit application">Submit application</button>
+      </div>
+    </div>
+
+    <div class="success-container hidden" id="success-container">
+      <h3>Application submitted</h3>
+      <p>Your application was sent to Acme Corp</p>
+    </div>
+  </div>
+
+  <script>
+    const modal = document.querySelector('.jobs-easy-apply-modal');
+    const applyBtn = document.querySelector('.jobs-apply-button');
+    const dismissBtn = document.querySelector('.artdeco-modal__dismiss');
+    const discardDialog = document.getElementById('discard-dialog');
+    const discardConfirmBtn = document.querySelector('.discard-btn');
+    const discardCancelBtn = document.getElementById('discard-cancel');
+
+    applyBtn.addEventListener('click', () => {
+      modal.classList.remove('hidden');
+    });
+
+    dismissBtn.addEventListener('click', () => {
+      discardDialog.classList.remove('hidden');
+    });
+
+    discardCancelBtn.addEventListener('click', () => {
+      discardDialog.classList.add('hidden');
+    });
+
+    discardConfirmBtn.addEventListener('click', () => {
+      window.__fixture_discarded = true;
+      try {
+        fetch('/fixture-discarded', { method: 'POST', body: 'discarded' });
+      } catch (e) {}
+      discardDialog.classList.add('hidden');
+      modal.classList.add('hidden');
+      modal.remove(); // removes modal from DOM on discard
+    });
+
+    document.querySelectorAll('.next-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const currentStep = e.target.closest('.step-container');
+        const stepNum = parseInt(currentStep.getAttribute('data-step'), 10);
+        currentStep.classList.add('hidden');
+        const nextStep = document.getElementById(`step-${stepNum + 1}`);
+        if (nextStep) {
+          nextStep.classList.remove('hidden');
+        }
+      });
+    });
+
+    const submitBtn = document.querySelector('.submit-btn');
+    submitBtn.addEventListener('click', async () => {
+      const formData = new FormData();
+      formData.append('first_name', document.getElementById('first_name').value);
+      formData.append('last_name', document.getElementById('last_name').value);
+      formData.append('email', document.getElementById('email').value);
+      formData.append('phone', document.getElementById('phone').value);
+      const resumeInput = document.getElementById('resume');
+      if (resumeInput.files.length > 0) {
+        formData.append('resume', resumeInput.files[0]);
+      }
+      formData.append('work_auth', document.getElementById('work_auth').value);
+      const sponsorship = document.querySelector('input[name="sponsorship"]:checked');
+      if (sponsorship) {
+        formData.append('sponsorship', sponsorship.value);
+      }
+      const follow = document.getElementById('follow-company').checked;
+      formData.append('follow-company', follow);
+
+      const submitUrl = window.location.href.includes('no-confirm') ? '/linkedin/submit?no-confirm=1' : '/linkedin/submit';
+      try {
+        const resp = await fetch(submitUrl, {
+          method: 'POST',
+          body: formData
+        });
+        if (resp.ok) {
+          const text = await resp.text();
+          if (text.includes('Application submitted')) {
+            document.getElementById('flow-content').classList.add('hidden');
+            document.getElementById('success-container').classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/sphereit/jobs/4179565008",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 4079032008,
+      "location": {
+        "name": "India, Oman, UAE"
+      },
+      "metadata": null,
+      "id": 4179565008,
+      "updated_at": "2025-07-23T06:20:57-04:00",
+      "requisition_id": "130",
+      "title": "Agile Coach",
+      "company_name": "Sphere IT Consultants DWC LLC",
+      "first_published": "2025-07-23T06:20:57-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;NA&lt;/p&gt;",
+      "departments": [
+        {
+          "id": 4015382008,
+          "name": "RAK Bank",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 4000151008,
+          "name": "UAE",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/sphereit/jobs/4115315008",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 4050270008,
+      "location": {
+        "name": "Dubai, UAE"
+      },
+      "metadata": null,
+      "id": 4115315008,
+      "updated_at": "2025-01-06T02:28:20-05:00",
+      "requisition_id": "119",
+      "title": "Data Architect",
+      "company_name": "Sphere IT Consultants DWC LLC",
+      "first_published": "2025-01-06T02:22:34-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;&lt;strong&gt;Education:&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Master or Bachelor’s degree in computer science, information systems management or related field.&lt;/li&gt;\n&lt;li&gt;Solution and Architecture certifications such as TOGAF or other.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&lt;strong&gt;Experiences:&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;More than 12+ years of experience in information technology, with 8+ years spent in data architecture or technology solutions definitions and implementations.&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Extensive experience in banking and financial services domain&lt;/strong&gt;&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&lt;strong&gt;Knowledge &amp;amp; Skills:&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Expertise in Data Architecture, Data Strategy and Roadmap for large and complex organization and systems and implemented large scale end-to-end Data Management &amp;amp; Analytics solutions&lt;/li&gt;\n&lt;li&gt;Experience in transforming traditional Data Warehousing approaches to Big Data based approaches and proven track record of managing risks and data security&lt;/li&gt;\n&lt;li&gt;Expertise with DW Dimensional modeling techniques, Star &amp;amp; Snowflake schemas, modeling slowly changing dimensions and role playing dimensions, dimensional hierarchies, and data classification&lt;/li&gt;\n&lt;li&gt;Experiences in cloud native principals, designs and deployments.&lt;/li&gt;\n&lt;li&gt;Extensive experience working with and enhancing Continuous Integration (CI) and Continuous Development (CD) environments&lt;/li&gt;\n&lt;li&gt;Expertise in Data Quality, Data Profiling, Data Governance, Data Security, Metadata Management, and Data Archival&lt;/li&gt;\n&lt;li&gt;Define workload migration strategies using appropriate tools&lt;/li&gt;\n&lt;li&gt;Drive delivery in a matrixed environment working with various internal IT partners&lt;/li&gt;\n&lt;li&gt;Demonstrated ability to work in a fast paced and changing environment with short deadlines, interruptions, and multiple tasks/projects occurring simultaneously&lt;/li&gt;\n&lt;li&gt;Must be able to work independently and have skills in planning, strategy, estimation, scheduling,&lt;/li&gt;\n&lt;li&gt;Strong problem solving, influencing, communication, and presentation skills, self-starter&lt;/li&gt;\n&lt;li&gt;Experience with data processing frameworks and platforms (Informatica, Hadoop, Presto, Tez, Hive, Spark etc.)&lt;/li&gt;\n&lt;li&gt;Hands-on experience with related/complementary open source software platforms and languages (e.g. Java, Linux, Python, GIT, Jenkins)&lt;/li&gt;\n&lt;li&gt;Exposure to BI tools and reporting software (e.g. MS Power BI and Tableau)&lt;/li&gt;\n&lt;/ul&gt;",
+      "departments": [
+        {
+          "id": 4000180008,
+          "name": "ENBD",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 4000151008,
+          "name": "UAE",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    }
+  ]
+}

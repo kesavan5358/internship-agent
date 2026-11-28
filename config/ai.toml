@@ -1,0 +1,6 @@
+# Codex first; Claude CLI is the fallback when Codex fails (Batch 11, approved 2026-11-28).
+# Model names are configurable; this is the already verified local Codex model.
+providers = ["codex_cli", "claude_cli"]
+[models]
+codex_cli = "gpt-6.1-sol"
+claude_cli = "claude-opus-5-5"

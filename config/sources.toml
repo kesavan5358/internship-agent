@@ -1,0 +1,413 @@
+# Phase 4 research checked 2026-11-08 (Asia/Muscat). Updated 2026-11-27. See docs/SOURCES.md.
+# 27 API board candidates (21 enabled, 6 disabled) + 23 manual employers = 50 unique employers.
+# enabled selects discovery candidates; operational readiness also requires robots/policy and payload checks.
+# Raw HTTP 200 does not establish policy permission, runtime success, or internship eligibility.
+
+[[sources]]
+name = "Cloudflare"
+provider = "greenhouse"
+token = "cloudflare"
+enabled = true
+evidence_url = "https://www.cloudflare.com/careers/"
+# Checked 2026-11-08: HTTP 200; jobs array: 464. Live connector exceeded default 8 MB payload bound; parent raising bound to 32 MB and retrying; retry success not yet reported. Distributed roles are country-specific; Middle East/Africa presence on careers page.
+# Checked 2026-11-27: OK; 533 jobs, 0 in UAE.
+
+[[sources]]
+name = "Sphere IT Consultants DWC LLC"
+provider = "greenhouse"
+token = "sphereit"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/sphereit"
+# Checked 2026-11-08: HTTP 200; jobs array: 13. Parent reports live connector success (13). Official hosted board names UAE employer and Dubai roles including identity governance. Not the similarly named UK IT support business.
+# Checked 2026-11-27: OK; 14 jobs, 8 in UAE.
+
+[[sources]]
+name = "Capital.com"
+provider = "lever"
+token = "capital"
+enabled = true
+evidence_url = "https://jobs.lever.co/capital"
+# Checked 2026-11-08: HTTP 200; postings array: 51. Parent reports live connector success (51). Corporate careers page confirms Dubai office; board includes security and IT compliance teams.
+# Checked 2026-11-27: OK; 36 jobs, 7 in UAE.
+
+[[sources]]
+name = "Easygenerator"
+provider = "ashby"
+token = "easygenerator"
+enabled = false
+evidence_url = "https://jobs.ashbyhq.com/easygenerator"
+# Checked 2026-11-08: HTTP 403; public API not verified. Hosted board title confirms token; corporate careers page has Dubai and privacy/security roles.
+# Checked 2026-11-27: DISABLED: api.ashbyhq.com: HTTP 401; check board token, access or provider availability.
+
+[[sources]]
+name = "TENEX.AI"
+provider = "ashby"
+token = "tenex"
+enabled = false
+evidence_url = "https://jobs.ashbyhq.com/tenex"
+# Checked 2026-11-08: HTTP 403; public API not verified. MDR employer; observed remote listing specifies USA, not worldwide. Not tenex.co.
+# Checked 2026-11-27: DISABLED: api.ashbyhq.com: HTTP 401; check board token, access or provider availability.
+
+[[sources]]
+name = "Options Technology"
+provider = "ashby"
+token = "options-it"
+enabled = false
+evidence_url = "https://jobs.ashbyhq.com/options-it"
+# Checked 2026-11-08: HTTP 403; public API not verified. Hosted board title confirms token. Managed security employer; UAE/remote location suitability needs listing review.
+# Checked 2026-11-27: DISABLED: api.ashbyhq.com: HTTP 401; check board token, access or provider availability.
+
+[[sources]]
+name = "Checkout.com"
+provider = "ashby"
+token = "checkout.com"
+enabled = false
+evidence_url = "https://jobs.ashbyhq.com/checkout.com"
+# Checked 2026-11-08: HTTP 403; public API not verified. Preserve literal dot in token; strict connector validation may reject it. Do not substitute checkoutcom or checkout-com.
+# Checked 2026-11-27: DISABLED: api.ashbyhq.com: HTTP 401; check board token, access or provider availability.
+
+[[sources]]
+name = "Visa"
+provider = "smartrecruiters"
+token = "Visa"
+enabled = false
+evidence_url = "https://careers.smartrecruiters.com/Visa"
+# Checked 2026-11-08: DISABLED: live connector robots policy DENIES this endpoint despite raw HTTP 200; content array empty; totalFound 0. Board identity verified; no current listings established.
+# Checked 2026-11-27: DISABLED: api.smartrecruiters.com: robots policy denies access.
+
+[[sources]]
+name = "Bosch"
+provider = "smartrecruiters"
+token = "BoschGroup"
+enabled = false
+evidence_url = "https://careers.smartrecruiters.com/BoschGroup"
+# Checked 2026-11-08: DISABLED: live connector robots policy DENIES this endpoint despite raw HTTP 200; content array: 1 with limit=1; totalFound 5068. Hosted board redirects to corporate career portal. Global engineering/security prospect; filter geography and role.
+# Checked 2026-11-27: DISABLED: api.smartrecruiters.com: robots policy denies access.
+
+[[sources]]
+name = "Careem"
+provider = "greenhouse"
+token = "careem"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/careem"
+# Checked 2026-11-27: OK; 9 jobs, 5 in UAE.
+
+[[sources]]
+name = "Tamara"
+provider = "greenhouse"
+token = "tamara"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/tamara"
+# Checked 2026-11-27: OK; 37 jobs, 10 in UAE.
+
+[[sources]]
+name = "Bybit"
+provider = "greenhouse"
+token = "bybit"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/bybit"
+# Checked 2026-11-27: OK; 165 jobs, 59 in UAE.
+
+[[sources]]
+name = "OKX"
+provider = "greenhouse"
+token = "okx"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/okx"
+# Checked 2026-11-27: OK; 387 jobs, 2 in UAE.
+
+[[sources]]
+name = "Binance"
+provider = "greenhouse"
+token = "binance"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/binance"
+# Checked 2026-11-27: OK; 223 jobs, 52 in UAE.
+
+[[sources]]
+name = "Deliveroo"
+provider = "greenhouse"
+token = "deliveroo"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/deliveroo"
+# Checked 2026-11-27: OK; 197 jobs, 15 in UAE.
+
+[[sources]]
+name = "Cobblestone Energy"
+provider = "greenhouse"
+token = "cobblestoneenergy"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/cobblestoneenergy"
+# Checked 2026-11-27: OK; 2 jobs, 2 in UAE.
+
+[[sources]]
+name = "Jensen Hughes"
+provider = "greenhouse"
+token = "jensenhughes"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/jensenhughes"
+# Checked 2026-11-27: OK; 172 jobs, 6 in UAE.
+
+[[sources]]
+name = "Recorded Future"
+provider = "greenhouse"
+token = "recordedfuture"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/recordedfuture"
+# Checked 2026-11-27: OK; 57 jobs, 1 in UAE.
+
+[[sources]]
+name = "Cato Networks"
+provider = "greenhouse"
+token = "catonetworks"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/catonetworks"
+# Checked 2026-11-27: OK; 117 jobs, 1 in UAE.
+
+[[sources]]
+name = "GitLab"
+provider = "greenhouse"
+token = "gitlab"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/gitlab"
+# Checked 2026-11-27: OK; 243 jobs, 2 in UAE.
+
+[[sources]]
+name = "Datadog"
+provider = "greenhouse"
+token = "datadog"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/datadog"
+# Checked 2026-11-27: OK; 390 jobs, 1 in UAE.
+
+[[sources]]
+name = "MongoDB"
+provider = "greenhouse"
+token = "mongodb"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/mongodb"
+# Checked 2026-11-27: OK; 424 jobs, 3 in UAE.
+
+[[sources]]
+name = "Netskope"
+provider = "greenhouse"
+token = "netskope"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/netskope"
+# Checked 2026-11-27: OK; 123 jobs, 1 in UAE.
+
+[[sources]]
+name = "Braze"
+provider = "greenhouse"
+token = "braze"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/braze"
+# Checked 2026-11-27: OK; 357 jobs, 1 in UAE.
+
+[[sources]]
+name = "Coinbase"
+provider = "greenhouse"
+token = "coinbase"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/coinbase"
+# Checked 2026-11-27: OK; 256 jobs, 3 in UAE.
+
+[[sources]]
+name = "Bitpanda"
+provider = "greenhouse"
+token = "bitpanda"
+enabled = true
+evidence_url = "https://job-boards.greenhouse.io/bitpanda"
+# Checked 2026-11-27: OK; 36 jobs, 1 in UAE.
+
+[[sources]]
+name = "Animoca Brands"
+provider = "lever"
+token = "animocabrands"
+enabled = true
+evidence_url = "https://jobs.lever.co/animocabrands"
+# Checked 2026-11-27: OK; 12 jobs, 1 in UAE.
+
+[[employers]]
+name = "Help AG"
+method = "manual"
+careers_url = "https://www.helpag.com/careers/"
+evidence_url = "https://www.helpag.com/careers/"
+checked_date = "2026-11-08"
+notes = "UAE cybersecurity services; national talent programmes have specific nationality conditions; no general eligibility inferred. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "CPX"
+method = "manual"
+careers_url = "https://www.cpx.net/careers/"
+evidence_url = "https://www.cpx.net/careers/"
+checked_date = "2026-11-08"
+notes = "UAE cybersecurity services, SOC, GRC and offensive security. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Etihad Airways"
+method = "manual"
+careers_url = "https://careers.etihad.com/"
+evidence_url = "https://careers.etihad.com/"
+checked_date = "2026-11-08"
+notes = "UAE aviation employer; internal IT/security research prospect. Official site links SmartRecruiters, but no company token recorded without API verification. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "du"
+method = "manual"
+careers_url = "https://www.du.ae/about-us/careers"
+evidence_url = "https://www.du.ae/about-us/careers"
+checked_date = "2026-11-08"
+notes = "UAE telecom/internal security research prospect; web tool returned no readable body. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Emirates NBD"
+method = "manual"
+careers_url = "https://www.emiratesnbd.com/en/careers"
+evidence_url = "https://www.emiratesnbd.com/en/careers"
+checked_date = "2026-11-08"
+notes = "UAE banking and technology/security research prospect; official page links Oracle careers. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "First Abu Dhabi Bank"
+method = "manual"
+careers_url = "https://www.bankfab.com/en-ae/about-fab/careers"
+evidence_url = "https://www.bankfab.com/en-ae/about-fab/careers"
+checked_date = "2026-11-08"
+notes = "UAE banking/internal security research prospect; no ATS identifier inferred. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Mashreq"
+method = "manual"
+careers_url = "https://www.mashreq.com/en/uae/about-us/careers/"
+evidence_url = "https://www.mashreq.com/en/uae/about-us/careers/"
+checked_date = "2026-11-08"
+notes = "UAE banking/internal security research prospect; careers page is partly JavaScript rendered. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Fortinet"
+method = "manual"
+careers_url = "https://www.fortinet.com/corporate/careers"
+evidence_url = "https://www.fortinet.com/corporate/careers"
+checked_date = "2026-11-08"
+notes = "Global network/security vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "CrowdStrike"
+method = "manual"
+careers_url = "https://www.crowdstrike.com/en-us/careers/"
+evidence_url = "https://www.crowdstrike.com/en-us/careers/"
+checked_date = "2026-11-08"
+notes = "Global endpoint/cloud security vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "SentinelOne"
+method = "manual"
+careers_url = "https://www.sentinelone.com/careers/"
+evidence_url = "https://www.sentinelone.com/careers/"
+checked_date = "2026-11-08"
+notes = "Global endpoint/SOC security vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Zscaler"
+method = "manual"
+careers_url = "https://www.zscaler.com/careers"
+evidence_url = "https://www.zscaler.com/careers"
+checked_date = "2026-11-08"
+notes = "Global cloud/zero-trust security vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Trend Micro"
+method = "manual"
+careers_url = "https://www.trendmicro.com/en_us/about/careers.html"
+evidence_url = "https://www.trendmicro.com/en_us/about/careers.html"
+checked_date = "2026-11-08"
+notes = "Global cybersecurity vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Check Point"
+method = "manual"
+careers_url = "https://www.checkpoint.com/careers/"
+evidence_url = "https://www.checkpoint.com/careers/"
+checked_date = "2026-11-08"
+notes = "Global cybersecurity vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Cisco (including Splunk)"
+method = "manual"
+careers_url = "https://careers.cisco.com/global/en/splunk"
+evidence_url = "https://careers.cisco.com/global/en/splunk"
+checked_date = "2026-11-08"
+notes = "Security, networking and SIEM research prospect; Splunk careers redirected here. Counted once with parent Cisco. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Microsoft"
+method = "manual"
+careers_url = "https://careers.microsoft.com/"
+evidence_url = "https://careers.microsoft.com/"
+checked_date = "2026-11-08"
+notes = "Cloud/security research prospect; corporate security evidence: https://www.microsoft.com/en-us/security ; location and work authorization require individual listing review. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Amazon / AWS"
+method = "manual"
+careers_url = "https://www.amazon.jobs/en/"
+evidence_url = "https://www.amazon.jobs/en/"
+checked_date = "2026-11-08"
+notes = "Cloud/internal security research prospect; use location and security search filters; no worldwide remote eligibility inferred. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "IBM"
+method = "manual"
+careers_url = "https://www.ibm.com/careers"
+evidence_url = "https://www.ibm.com/careers"
+checked_date = "2026-11-08"
+notes = "Technology/security research prospect; entry-level programmes described, but no current UAE security internship established. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Accenture"
+method = "manual"
+careers_url = "https://www.accenture.com/ae-en/careers"
+evidence_url = "https://www.accenture.com/ae-en/careers"
+checked_date = "2026-11-08"
+notes = "UAE careers page explicitly includes cybersecurity services; vacancy suitability unverified. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "PwC Middle East"
+method = "manual"
+careers_url = "https://www.pwc.com/m1/en/careers.html"
+evidence_url = "https://www.pwc.com/m1/en/careers.html"
+checked_date = "2026-11-08"
+notes = "Regional consulting/technology risk research prospect; inspect UAE cyber listings individually. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "EY MENA"
+method = "manual"
+careers_url = "https://www.ey.com/en_ae/careers"
+evidence_url = "https://www.ey.com/en_ae/careers"
+checked_date = "2026-11-08"
+notes = "Regional consulting/technology risk research prospect; inspect UAE cyber listings individually. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Sophos"
+method = "manual"
+careers_url = "https://www.sophos.com/en-us/company/careers"
+evidence_url = "https://www.sophos.com/en-us/company/careers"
+checked_date = "2026-11-08"
+notes = "Global endpoint/MDR security vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Tenable"
+method = "manual"
+careers_url = "https://www.tenable.com/careers"
+evidence_url = "https://www.tenable.com/careers"
+checked_date = "2026-11-08"
+notes = "Global vulnerability/exposure management vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."
+
+[[employers]]
+name = "Rapid7"
+method = "manual"
+careers_url = "https://careers.rapid7.com/"
+evidence_url = "https://careers.rapid7.com/"
+checked_date = "2026-11-08"
+notes = "Global vulnerability/MDR/SIEM vendor; research UAE or location-qualified remote opportunities. Inventory only; not a known current internship. Pay and applicant eligibility unverified."

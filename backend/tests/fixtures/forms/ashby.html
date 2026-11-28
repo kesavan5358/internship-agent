@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Ashby Application Form</title>
+</head>
+<body>
+  <form id="ashby-form">
+    <div class="field">
+      <label for="_systemfield_name">Full Name</label>
+      <input type="text" id="_systemfield_name" name="_systemfield_name">
+    </div>
+    <div class="field">
+      <label for="_systemfield_email">Email</label>
+      <input type="email" id="_systemfield_email" name="_systemfield_email">
+    </div>
+    <div class="field">
+      <label for="_systemfield_resume">Resume *</label>
+      <input type="file" id="_systemfield_resume" name="_systemfield_resume" required>
+    </div>
+    <fieldset class="field">
+      <legend>Do you need visa sponsorship? *</legend>
+      <label for="visa_yes">
+        <input type="radio" id="visa_yes" name="visa" value="Yes" required>
+        Yes
+      </label>
+      <label for="visa_no">
+        <input type="radio" id="visa_no" name="visa" value="No" required>
+        No
+      </label>
+    </fieldset>
+    <button type="submit">Submit</button>
+  </form>
+</body>
+</html>

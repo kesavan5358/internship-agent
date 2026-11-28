@@ -1,0 +1,362 @@
+{
+  "overview": {
+    "total_jobs": 12,
+    "eligible_jobs": 5,
+    "applications": 32,
+    "pending_tasks": 1,
+    "by_status": {
+      "Discovered": 6,
+      "Evaluated": 4,
+      "Ready for Review": 2,
+      "Submitted": 20
+    }
+  },
+  "discovery_status": {
+    "status": "idle",
+    "discovery_running": false,
+    "current_source": null,
+    "created": 12,
+    "duplicates": 1,
+    "evaluated": 12,
+    "unscored": 0,
+    "errors": [],
+    "sources": [
+      {
+        "name": "greenhouse_dubai",
+        "status": "completed",
+        "fetched": 8,
+        "created": 8,
+        "duplicates": 0,
+        "evaluated": 8,
+        "eligible": 4,
+        "review": 2,
+        "excluded": 2,
+        "errors": []
+      }
+    ]
+  },
+  "discovery_sources": [
+    {
+      "name": "greenhouse_dubai",
+      "provider": "greenhouse",
+      "enabled": true
+    },
+    {
+      "name": "lever_uae",
+      "provider": "lever",
+      "enabled": true
+    }
+  ],
+  "discovery_employers": [
+    {
+      "name": "Careem",
+      "careers_url": "https://www.careem.com/en-ae/careers/",
+      "checked_date": "2026-11-25",
+      "notes": "Dubai engineering and security internships"
+    },
+    {
+      "name": "G42",
+      "careers_url": "https://www.g42.ai/careers",
+      "checked_date": "2026-11-24",
+      "notes": "UAE cloud and cyber security roles"
+    }
+  ],
+  "jobs": [
+    {
+      "id": 101,
+      "company": "DarkMatter Cyber",
+      "title": "Cyber Security Intern",
+      "location": "Dubai, UAE",
+      "description": "Join our Dubai security operations team to assist with vulnerability triage, SIEM monitoring, and Python automation.",
+      "apply_url": "https://example.com/jobs/101",
+      "status": "Evaluated",
+      "filtered_reason": null,
+      "match": {
+        "score": 92,
+        "reasoning": "Strong match on Python scripting, Linux, and network security fundamentals.",
+        "matched": ["Python", "Network Security", "Linux"],
+        "missing": ["Splunk"],
+        "breakdown": {
+          "domain": "cyber",
+          "review_reasons": [],
+          "required_skills": ["Python", "Linux"],
+          "preferred_skills": ["Splunk"],
+          "exclusions": [],
+          "factors": {
+            "skills": 45,
+            "location": 25,
+            "domain": 22
+          }
+        },
+        "eligibility": "eligible"
+      }
+    },
+    {
+      "id": 102,
+      "company": "Careem",
+      "title": "Application Security Intern",
+      "location": "Dubai, UAE",
+      "description": "Work with product security engineers in Dubai on threat modeling, SAST triage, and secure code review.",
+      "apply_url": "https://example.com/jobs/102",
+      "status": "Evaluated",
+      "filtered_reason": null,
+      "match": {
+        "score": 86,
+        "reasoning": "Good fit for application security and OWASP fundamentals.",
+        "matched": ["OWASP", "Python", "Git"],
+        "missing": ["Go"],
+        "breakdown": {
+          "domain": "cyber",
+          "review_reasons": [],
+          "required_skills": ["OWASP", "Git"],
+          "preferred_skills": ["Go"],
+          "exclusions": [],
+          "factors": {
+            "skills": 41,
+            "location": 25,
+            "domain": 20
+          }
+        },
+        "eligibility": "eligible"
+      }
+    },
+    {
+      "id": 103,
+      "company": "G42 Cloud",
+      "title": "SOC Analyst Intern",
+      "location": "Abu Dhabi, UAE",
+      "description": "Support 24/7 cloud security monitoring and incident response playbooks.",
+      "apply_url": "https://example.com/jobs/103",
+      "status": "Evaluated",
+      "filtered_reason": null,
+      "match": {
+        "score": 78,
+        "reasoning": "Location is Abu Dhabi rather than Dubai; manual review suggested.",
+        "matched": ["Linux", "Incident Response"],
+        "missing": ["QRadar"],
+        "breakdown": {
+          "domain": "cyber",
+          "review_reasons": ["Outside Dubai (Abu Dhabi)"],
+          "required_skills": ["Linux"],
+          "preferred_skills": ["QRadar"],
+          "exclusions": [],
+          "factors": {
+            "skills": 38,
+            "location": 18,
+            "domain": 22
+          }
+        },
+        "eligibility": "review"
+      }
+    }
+  ],
+  "facts": [
+    {
+      "id": 1,
+      "kind": "education",
+      "text": "B.Sc. in Computer Science, expected 2027",
+      "confirmed": true,
+      "data": { "degree": "B.Sc. Computer Science" }
+    },
+    {
+      "id": 2,
+      "kind": "skill",
+      "text": "Python, Linux, Wireshark, and OWASP Top 10",
+      "confirmed": true,
+      "data": { "skills": ["Python", "Linux", "Wireshark", "OWASP"] }
+    },
+    {
+      "id": 3,
+      "kind": "project",
+      "text": "Built an automated port-scan and log-anomaly detector in Python",
+      "confirmed": false,
+      "data": {}
+    }
+  ],
+  "answers": [
+    {
+      "key": "work_authorization_uae",
+      "question_pattern": "Are you authorized to work in the UAE?",
+      "answer": "Yes, student visa with internship eligibility.",
+      "sensitive": false
+    }
+  ],
+  "ai_tasks": [
+    {
+      "id": 501,
+      "task": "generate_cv",
+      "system": "Generate a grounded CV from confirmed facts only.",
+      "prompt": "Tailor CV for DarkMatter Cyber - Cyber Security Intern.",
+      "schema": { "type": "object", "properties": { "summary": { "type": "string" } } },
+      "created_at": "2026-11-28T10:15:00Z",
+      "document": {
+        "id": 701,
+        "kind": "cv",
+        "version": 1,
+        "status": "failed",
+        "latest": false
+      },
+      "job": {
+        "id": 101,
+        "company": "DarkMatter Cyber",
+        "title": "Cyber Security Intern"
+      },
+      "last_error": "codex_cli: ERROR: You've hit your usage limit"
+    }
+  ],
+  "review_items": [
+    {
+      "application_id": 201,
+      "status": "Ready for Review",
+      "job": {
+        "id": 101,
+        "title": "Cyber Security Intern",
+        "company": "DarkMatter Cyber",
+        "location": "Dubai, UAE",
+        "apply_url": "https://example.com/jobs/101"
+      },
+      "score": 92,
+      "cv_doc_id": 710,
+      "cover_doc_id": 711,
+      "preview": {
+        "id": 1,
+        "adapter": "mock",
+        "apply_url": "https://example.com/jobs/101",
+        "fields": [
+          {
+            "key": "full_name",
+            "label": "Full Name",
+            "required": true,
+            "value": "Alex Example",
+            "source": "profile"
+          },
+          {
+            "key": "why_company",
+            "label": "Why DarkMatter Cyber?",
+            "required": false,
+            "value": "Interested in Dubai SOC operations.",
+            "source": "ai_draft"
+          }
+        ],
+        "files": [
+          {
+            "field": "resume",
+            "kind": "cv",
+            "document_id": 710,
+            "sha256": "abc123"
+          }
+        ],
+        "payload_sha256": "sha256-mock-201",
+        "blocker": null,
+        "has_screenshot": false
+      }
+    },
+    {
+      "application_id": 202,
+      "status": "Ready for Review",
+      "job": {
+        "id": 102,
+        "title": "Application Security Intern",
+        "company": "Careem",
+        "location": "Dubai, UAE",
+        "apply_url": "https://example.com/jobs/102"
+      },
+      "score": 86,
+      "cv_doc_id": 712,
+      "cover_doc_id": 713,
+      "preview": {
+        "id": 2,
+        "adapter": "mock",
+        "apply_url": "https://example.com/jobs/102",
+        "fields": [
+          {
+            "key": "full_name",
+            "label": "Full Name",
+            "required": true,
+            "value": "Alex Example",
+            "source": "profile"
+          }
+        ],
+        "files": [],
+        "payload_sha256": "sha256-mock-202",
+        "blocker": null,
+        "has_screenshot": false
+      }
+    }
+  ],
+  "needs_you": [
+    {
+      "application_id": 203,
+      "status": "Needs Manual Action",
+      "job": {
+        "id": 103,
+        "title": "SOC Analyst Intern",
+        "company": "G42 Cloud",
+        "location": "Abu Dhabi, UAE",
+        "apply_url": "https://example.com/jobs/103"
+      },
+      "reason": "captcha_detected",
+      "preview": null
+    }
+  ],
+  "applied": [
+    {
+      "application_id": 204,
+      "status": "Submitted",
+      "applied_at": "2026-11-27T09:00:00Z",
+      "job": {
+        "id": 104,
+        "title": "Security Engineering Intern",
+        "company": "Talabat",
+        "location": "Dubai, UAE",
+        "apply_url": "https://example.com/jobs/104"
+      },
+      "has_receipt": false
+    }
+  ],
+  "followups": [
+    {
+      "application_id": 204,
+      "company": "Talabat",
+      "role": "Security Engineering Intern",
+      "due_at": "2026-12-04",
+      "draft": "Hello Talabat team, following up on my Security Engineering Intern application."
+    }
+  ],
+  "analytics": {
+    "total_applications": 32,
+    "interviews": 3,
+    "offers": 0,
+    "response_rate": 18,
+    "by_status": {
+      "Discovered": 6,
+      "Evaluated": 4,
+      "Ready for Review": 2,
+      "Submitted": 17,
+      "Interview": 3
+    }
+  },
+  "settings": {
+    "matching": {
+      "nationality": "UAE",
+      "paid_only": true,
+      "ai_min_score": 70,
+      "match_weights": {
+        "skills": 0.5,
+        "location": 0.3,
+        "domain": 0.2
+      }
+    },
+    "application": {
+      "mode": "review",
+      "auto_min_score": 85,
+      "daily_cap": 10,
+      "enabled_adapters": ["mock", "greenhouse", "lever"],
+      "paused": false,
+      "min_gap_seconds": 120
+    },
+    "retention_days": 90,
+    "providers": ["codex_cli"],
+    "unpaid_changes_only_by_user": true
+  }
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Indeed Apply - Step 3: Review</title>
+</head>
+<body>
+  <div id="indeed-apply-widget">
+    <h1>Review your application</h1>
+    <form action="/indeed/submit" method="POST" id="indeed-submit-form">
+      <div>
+        <label for="experience">Years of relevant experience *</label>
+        <input type="text" id="experience" name="experience" required>
+      </div>
+      <div>
+        <label><input type="checkbox" id="follow-company" name="follow-company" checked> Follow company</label>
+      </div>
+      <button type="submit" class="submit-btn" aria-label="Submit your application">Submit your application</button>
+      <a href="/cancel" aria-label="Close">Cancel</a>
+    </form>
+  </div>
+  <script>
+    document.getElementById('indeed-submit-form').addEventListener('submit', (e) => {
+      const form = e.target;
+      const addField = (name, val) => {
+        if (val !== null && val !== undefined) {
+          let inp = form.querySelector(`input[name="${name}"]`);
+          if (!inp) {
+            inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = name;
+            form.appendChild(inp);
+          }
+          inp.value = val;
+        }
+      };
+      addField('full_name', sessionStorage.getItem('full_name'));
+      addField('email', sessionStorage.getItem('email'));
+      addField('phone_number', sessionStorage.getItem('phone_number'));
+      addField('resume', sessionStorage.getItem('resume_filename'));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+[Unit]
+Description=Internship Agent Autopilot Cycle
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/uv run --project %h/internship-agent/backend python %h/internship-agent/scripts/run_automation.py --once
+Nice=10
+Environment=PATH=%h/.local/bin:%h/.npm-global/bin:/usr/local/bin:/usr/bin
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=%h
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+TimeoutStartSec=45min

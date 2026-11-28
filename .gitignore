@@ -1,0 +1,29 @@
+data/
+.env
+__pycache__/
+.venv/
+node_modules/
+.next/
+test-results/
+playwright-report/
+*.pyc
+
+# Local tool/build products and environment files
+*.egg-info/
+*.tsbuildinfo
+.env.*
+!.env.example
+
+# Personal material: real CV, screenshots and logs of the live pipeline (repo is public)
+docs/cv-layout-source.pdf
+docs/evidence/
+evidence/
+e2e/audit-out/
+/AGENTS.md
+/AGENT-WORKFLOW.md
+/HANDOFF.md
+/TASKS.md
+docs/AUTONOMOUS_PLAN.md
+docs/AUTONOMOUS_PROGRESS.md
+docs/AUTO_APPLY_HANDOFF.md
+docs/BUILD_STATUS.md
