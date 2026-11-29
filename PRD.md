@@ -47,10 +47,10 @@ One user: a BCS (Cyber Security) student at a university in Dubai with no profes
 | F14 | AI runs through subscription-backed CLIs (`claude -p`, `codex exec`), with Ollama as a local fallback. An optional API-key provider can be switched on in config. | MVP |
 | F15 | Session mode: AI tasks queue in the app, and an interactive Claude Code session completes them through the CLI. | MVP |
 | F16 | A CLI over the backend, generated with CLI-Anything (`--json`), used by session mode and by other agents. | MVP |
-| F17 | **Auto-submit mode** (the user's chosen default): Playwright fills, screenshots and submits on its own when every auto-submit check passes (SECURITY.md §3). Anything that fails a check goes to the Review Queue instead. | MVP |
-| F19 | **Run report**: an Excel file (`reports/applications-YYYY-MM-DD.xlsx`) after every apply run, also downloadable from the dashboard. Sheets: Submitted, Needs Review, Skipped. Columns: company, role, location, source, score, date, CV file, cover letter file, apply URL, screenshot, reason. | MVP |
+| F17 | **Auto-submit mode** — superseded 2026-11-17 (docs/SUBMISSION_POLICY.md): every submit needs a user approval; no auto approval exists. Playwright fills, screenshots and submits only after approval; anything unconfirmed goes to the Review Queue. | MVP |
+| F19 | **Run report**: an Excel file (`reports/applications-YYYY-MM-DD.xlsx`) after every apply run, also downloadable from the dashboard. Sheets: Submitted, Needs Review, Skipped. Columns: company, role, location, source, score, date, CV file, cover letter file, apply URL, screenshot, reason. Not built yet; status and receipts are in the dashboard Tracker and Needs You views. | MVP |
 | F18 | Ingest job-alert emails (Gmail, read-only). | Later |
-| F20 | **Job-board automation**, chosen by the user, who accepts each site's ToS risk. **LinkedIn → Claude in Chrome session mode**: in a Claude Code session, Claude drives the user's real Chrome to search and Easy-Apply to a batch the user approves once. **Indeed, Bayt, GulfTalent → Playwright adapters** in the backend: logged-in persistent browser profile (the user logs in by hand), search plus apply, in the same auto mode as the ATS adapters. All use the app's fact-checked documents and verified answers, at most 15 applications per board per day, CAPTCHAs, logins and account creation handed to the user, no anti-detection; results go to the tracker and the Excel report. | MVP |
+| F20 | **Job-board automation**, chosen by the user, who accepts each site's ToS risk. LinkedIn and Indeed use board_apply wizards in the user's own logged-in Playwright profile (scripts/browser_login.py); every submit needs a user approval of the exact payload; cap 3 per board per day; CAPTCHA, MFA or login goes to Needs You; Bayt and GulfTalent are accepted adapter names with no wizard yet. | MVP |
 
 ## 6. Application states
 
@@ -79,8 +79,8 @@ One user: a BCS (Cyber Security) student at a university in Dubai with no profes
 5. Generate a tailored CV (DOCX + PDF) that passes the fact-check.
 6. Generate a cover letter.
 7. Review the full application in the Review Queue.
-8. Autofill the **mock portal** with Playwright, and one real Greenhouse or Lever form, stopping before submit.
-9. Auto-submit (mock portal), with failing cases routed to review; then download the Excel run report.
+8. Autofill a local fixture form (backend/tests/fixtures, e2e/) with Playwright, and one real Greenhouse or Lever form, stopping before submit.
+9. Submit a local fixture form (backend/tests/fixtures, e2e/) after approval, with failing cases routed to review.
 10. See the result in the Tracker and Analytics.
 
 The system recovers safely from network errors, AI-call errors and timeouts, changed forms and a crashed browser.

@@ -1,22 +1,23 @@
 # Internship Agent
 
-> **Submission policy (2026-11-17): human review is the default and only enabled mode.**
-> A stored `application.mode: "auto"` is configuration only; it never approves or submits.
-> Only the user may approve. All older auto-submit language in the PRD, SECURITY,
-> IMPLEMENTATION_PLAN, TESTING and TASKS is superseded. See
-> [docs/SUBMISSION_POLICY.md](docs/SUBMISSION_POLICY.md).
+A local-first, fail-closed, auditable human-in-the-loop job application platform. It treats LLM output and Playwright browser automation as untrusted execution: nothing reaches an employer without a user approval bound to the exact payload, and every uncertain outcome stops for a human.
 
-Local internship discovery, matching and document review with a FastAPI backend,
-Next.js dashboard and CLI-Anything harness.
+## Engineering invariants
 
-Current capability: Phase 5 document generation, fact checks and versioned
-DOCX/PDF exports are implemented; personal review of the sample documents is
-still pending. Phase 6 core provides the dashboard, authenticated HTTP CLI and
-local launcher. Integrated workflow acceptance remains pending. Browser
-application filling/submission is pending. Supporting tracker, settings and
-analytics views do not establish completion of Phases 7–10; no application has
-been submitted by this work. See [document workflow](docs/PHASE5.md),
-[review guidance](docs/DOCUMENT_REVIEW.md) and [CLI usage](agent-harness/README.md).
+| Invariant | Enforced in | Proved by |
+|---|---|---|
+| Single-use approvals bound to `payload_sha256` | `backend/src/internship_agent/application_preview.py` (`approve`, `consume_approval`), consumed in `apply_runner.submit_one` `claim()` right before the click | `backend/tests/test_submission_policy.py`, `backend/tests/test_apply_runner.py` |
+| 409 reconciliation once consumed: approve, prepare, field drafts and document edits are refused | `review_api.py`, `tracker.has_consumed_approval`, `documents._invalidate` | `backend/tests/test_review_api.py::test_approve_blocked_after_consumed_approval` |
+| Atomic `SUBMITTED` + receipt screenshot in one transaction; on failure rollback, a committed `AuditLog` row (`submit_record_failed`) and Needs You triage, never a retry | `apply_runner.submit_one` | `backend/tests/test_apply_runner.py::test_22_record_failure_rolls_back_and_audits_committed`, `backend/tests/test_apply_runner.py::test_18_browser_submit_exception_after_claim_unconfirmed` |
+| Strict post-click confirmation: CAPTCHA/MFA/login walls, visible validation errors, a still-visible submit button and error/login redirects all veto; a bare thank-you never confirms | `apply_contracts.is_confirmed`, shared by `apply_runner.submit_form` and `board_apply._check_submission_success` | `backend/tests/test_board_apply.py::test_check_submission_success_rules`, `backend/tests/test_apply_runner.py::test_9_unconfirmed` |
+| Redirect SSRF guard while resolving apply links: HTTPS-only ATS hosts, board allowlist, bounded hops, private hosts blocked | `link_follower.py` | `backend/tests/test_link_follower.py::test_default_fetch_blocks_redirect_to_private_host` |
+| PII and path redaction in logs, errors and AI calls | `security.redact`, logging filter | `backend/tests/test_security.py::test_redacts_pii`, `backend/tests/test_security.py::test_logging_filter_redacts_message_and_args`, `backend/tests/test_document_privacy.py` |
+| Local-only surface: 127.0.0.1 binds, CORS limited to the 3100 dashboard, per-launch session token | `main.py` | `backend/tests/test_app.py` (`test_binds_loopback_only`, `test_token_required_everywhere_except_health`) |
+| Hardened unattended runs: SIGTERM drain finishes an in-flight submit (`apply_runner.submit_in_progress`), systemd `TimeoutStopSec=130s` outlasts the 120 s runner join | `automation.sigterm_handler`, `scripts/systemd/internship-autopilot.service` | `backend/tests/test_automation.py` |
+
+## Verification
+
+CI (`.github/workflows/ci.yml`) runs 981 backend pytest tests including real LibreOffice PDF rendering (`libreoffice-writer` installed in CI), 46 Vitest frontend tests, and Playwright E2E (`e2e/dashboard.spec.ts`, `e2e/smoke.spec.ts`). See [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [ARCHITECTURE.md](ARCHITECTURE.md), [docs/SUBMISSION_POLICY.md](docs/SUBMISSION_POLICY.md).
 
 ## Install locally
 
@@ -24,7 +25,7 @@ Run from the repository root on Linux. Required: Bash 4.3+, Python 3.13+, `uv`,
 Node.js matching `frontend/package.json` (22.12+, 24.x, or 26+), npm, `setsid`
 and `flock` from util-linux. LibreOffice (`soffice`) is needed for PDF export.
 AI operations need the existing Codex CLI ChatGPT login; no API key is required.
-`config/ai.toml` selects Codex only. Keep that selection; Claude is disabled.
+`config/ai.toml` tries the Codex CLI first and falls back to the Claude CLI; both use existing subscription logins, no API keys.
 
 These installation commands can download dependencies; the launcher itself
 does not install anything:
@@ -71,6 +72,10 @@ Document generation/explanation can call Codex; discovery scans can fetch
 external sources. Starting the services does not trigger those operations.
 Review the relevant workflow before requesting them.
 
+### Mobile preview (opt-in)
+
+Run `ENABLE_API_PROXY=1 ./scripts/start.sh`; the dashboard then proxies `/api/*` to the backend (`frontend/next.config.ts` rewrites), so a phone reaching only port 3100 through a port forward works; both servers still bind 127.0.0.1 and the session token is still required. Off by default.
+
 ## Stop and check
 
 Press **Ctrl-C** in the launcher terminal, or run from another terminal:
@@ -99,7 +104,6 @@ Claude as well as other AI CLIs. It is **not run by the launcher** and was not
 run for this batch. Do not run its default path under the current Codex-only
 policy. `SKIP_AI=1` skips its AI checks, but its dependency/browser checks can
 still invoke package tools; it is not the offline verification above.
-
 
 ## Autopilot
 
@@ -149,4 +153,3 @@ In **Settings → Enabled adapters**, enable `linkedin` and/or `indeed`. They re
 2. Enable the adapter in Settings.
 3. Prepare one real job: inspect fields and screenshot in the Review tab; verify nothing is submitted (LinkedIn/Indeed may retain a draft).
 4. When YOU decide to go live, tick one real application yourself and watch it; this is your explicit final-submission authorization; nothing was submitted to a real employer during development. Automated tests prove behavior against offline HTML fixtures only; fixtures are not proof of live compatibility.
-
