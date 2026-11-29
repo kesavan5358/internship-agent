@@ -10,7 +10,7 @@ if str(BACKEND_SRC) not in sys.path:
     sys.path.insert(0, str(BACKEND_SRC))
 
 from internship_agent.board_apply import check_profile, profile_dir
-from internship_agent.main import prepare_data_dir
+from internship_agent.runtime import prepare_data_dir
 
 
 def main(argv=None) -> int:

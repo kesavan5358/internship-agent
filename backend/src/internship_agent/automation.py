@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 
 from . import ai, application_preview, apply_runner, discovery, documents, matching, preparation, security
 from .db import init_db, make_engine, utcnow
-from .main import prepare_data_dir
+from .runtime import prepare_data_dir
 from .models import AITask, Application, Document, Job, Match
 from .settings import load_settings
 from .tracker import Status, create_application
@@ -64,7 +64,7 @@ def _has_pending_document_task(session: Session, job_id: int, kind: str) -> bool
 def sigterm_handler(signum, frame):
     apply_runner._stop.set()
     # Mid-submit we finish the current application, then stop.
-    if not apply_runner.in_flight.is_set():
+    if not apply_runner.submit_in_progress.is_set():
         raise SystemExit(128 + signum)
 
 

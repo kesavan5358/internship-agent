@@ -13,6 +13,7 @@ from internship_agent.board_apply import (
     BOARD_DAILY_CAP,
     BOARD_HEADLESS,
     BOARDS,
+    _check_submission_success,
     board_for,
     check_profile,
     detect_blocker,
@@ -1175,3 +1176,81 @@ def test_expired_session_indeed(tmp_path):
         assert len(routed.received_posts) == 0
         assert len(routed.stray_requests) == 0
         routed.context.close()
+
+
+# Strict post-click confirmation rules shared with apply_contracts.is_confirmed
+_CHECK_SUCCESS_CASES = [
+    # (id, url, html, expected)
+    ("bare_success_on_feed", "https://www.linkedin.com/feed/", "<p>Success</p>", False),
+    ("bare_thank_you_on_feed", "https://www.linkedin.com/feed/", "<p>Thank you!</p>", False),
+    (
+        "confirmation_url_with_invalid_field",
+        "https://www.linkedin.com/jobs/view/1/confirmation",
+        '<p>Application submitted</p><input aria-invalid="true">',
+        False,
+    ),
+    (
+        "captcha_present",
+        "https://www.linkedin.com/feed/",
+        '<p>Application submitted</p><div class="g-recaptcha"></div>',
+        False,
+    ),
+    (
+        "password_field_present",
+        "https://www.linkedin.com/feed/",
+        '<p>Application submitted</p><input type="password">',
+        False,
+    ),
+    (
+        "submit_button_present",
+        "https://www.linkedin.com/feed/",
+        '<p>Application submitted</p><form><button aria-label="Submit application">Submit application</button></form>',
+        False,
+    ),
+    (
+        "error_url_redirect",
+        "https://www.linkedin.com/error?next=/success",
+        "<p>Application submitted</p>",
+        False,
+    ),
+    ("form_url_still_shown", "https://www.linkedin.com/jobs/view/1", "<p>Please review</p>", False),
+    (
+        "board_indicator_phrase",
+        "https://www.linkedin.com/feed/",
+        "<p>Your application was sent</p>",
+        True,
+    ),
+    (
+        "confirmation_url_no_phrase",
+        "https://www.linkedin.com/jobs/view/1/confirmation",
+        "<p>Done</p>",
+        True,
+    ),
+    (
+        "board_indicator_selector",
+        "https://www.linkedin.com/feed/",
+        "<h3>Application submitted</h3>",
+        True,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "case_id,url,html,expected",
+    _CHECK_SUCCESS_CASES,
+    ids=[c[0] for c in _CHECK_SUCCESS_CASES],
+)
+def test_check_submission_success_rules(case_id, url, html, expected):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        try:
+            page.route(
+                "**/*",
+                lambda r: r.fulfill(status=200, content_type="text/html", body=html),
+            )
+            page.goto(url)
+            result = _check_submission_success(page, "linkedin", "https://www.linkedin.com/jobs/view/1")
+        finally:
+            browser.close()
+    assert result is expected, f"{case_id}: expected {expected}, got {result}"

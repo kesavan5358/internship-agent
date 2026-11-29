@@ -16,3 +16,4 @@ RestrictRealtime=yes
 LockPersonality=yes
 SystemCallArchitectures=native
 TimeoutStartSec=45min
+TimeoutStopSec=130s

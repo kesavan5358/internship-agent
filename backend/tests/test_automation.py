@@ -863,7 +863,7 @@ def test_pending_ai_task_skipped_and_not_requeued(engine, session, tmp_path, mon
 
 def test_sigterm_handler_exits_immediately_when_idle():
     apply_runner._stop.clear()
-    apply_runner.in_flight.clear()
+    apply_runner.submit_in_progress.clear()
     try:
         with pytest.raises(SystemExit) as exc:
             automation.sigterm_handler(signal.SIGTERM, None)
@@ -871,18 +871,77 @@ def test_sigterm_handler_exits_immediately_when_idle():
         assert apply_runner._stop.is_set()
     finally:
         apply_runner._stop.clear()
-        apply_runner.in_flight.clear()
+        apply_runner.submit_in_progress.clear()
 
 
-def test_sigterm_handler_lets_current_submit_finish_when_in_flight():
+def test_sigterm_handler_lets_current_submit_finish_when_submit_in_progress():
     apply_runner._stop.clear()
-    apply_runner.in_flight.set()
+    apply_runner.submit_in_progress.set()
     try:
         assert automation.sigterm_handler(signal.SIGTERM, None) is None
         assert apply_runner._stop.is_set()
     finally:
         apply_runner._stop.clear()
-        apply_runner.in_flight.clear()
+        apply_runner.submit_in_progress.clear()
+
+
+# The claim/click flag must be cleared again once run_pending returns from a real submit,
+# so a later idle SIGTERM still exits promptly.
+def test_run_pending_clears_submit_in_progress_after_submit(engine, session, tmp_path, make_job):
+    pdf_rel = "documents/cv-flag.pdf"
+    pdf_bytes = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\nxref\n0 2\ntrailer<</Size 2/Root 1 0 R>>\nstartxref\n50\n%%EOF\n"
+    pdf_path = tmp_path / pdf_rel
+    pdf_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    pdf_path.write_bytes(pdf_bytes)
+    pdf_sha = hashlib.sha256(pdf_bytes).hexdigest()
+
+    job = make_job(source="greenhouse", apply_url="http://127.0.0.1:9/greenhouse.html")
+    app = create_application(session, job)
+    for to in (Status.EVALUATED, Status.CV_PREPARED, Status.READY_FOR_REVIEW):
+        transition(session, app, to, actor="system")
+    doc = Document(job_id=job.id, kind="cv", sha256=pdf_sha, status="ready", pdf_path=pdf_rel)
+    session.add(doc)
+    session.commit()
+    session.refresh(doc)
+    app.cv_doc_id = doc.id
+    session.add(app)
+    session.commit()
+    session.refresh(app)
+
+    payload = {
+        "adapter": "greenhouse",
+        "apply_url": job.apply_url,
+        "fields": [
+            {"key": "first_name", "label": "First Name", "required": False, "value": "Alice", "source": "fact"},
+            {"key": "resume", "label": "Resume/CV", "required": True, "value": f"document:{doc.id}", "source": "fact"},
+        ],
+        "files": [{"field": "resume", "kind": "cv", "document_id": doc.id, "sha256": pdf_sha}],
+    }
+    preview = application_preview.save_preview(session, app, payload)
+    application_preview.approve(session, app, preview.payload_sha256)
+
+    def fake_submit(form_url, fields, files, receipt_to, before_submit):
+        assert before_submit() is True
+        receipt = Path(receipt_to)
+        receipt.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        receipt.write_bytes(b"receipt")
+        return apply_runner.SubmitOutcome("submitted", None, receipt)
+
+    settings_path = tmp_path / "settings.json"
+    save_settings(
+        settings_path,
+        Settings(application=ApplySettings(enabled_adapters=["greenhouse"], min_gap_seconds=0)),
+    )
+
+    apply_runner.submit_in_progress.clear()
+    try:
+        results = apply_runner.run_pending(
+            engine, root=tmp_path, settings_path=settings_path, browser_submit=fake_submit
+        )
+        assert [r.outcome for r in results] == ["submitted"]
+        assert not apply_runner.submit_in_progress.is_set()
+    finally:
+        apply_runner.submit_in_progress.clear()
 
 
 def test_shared_discovery_lock_blocks_scheduler(engine, tmp_path):

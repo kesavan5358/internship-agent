@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 
 from internship_agent import discovery, matching
 from internship_agent.db import init_db, make_engine
-from internship_agent.main import prepare_data_dir
+from internship_agent.runtime import prepare_data_dir
 from internship_agent.models import Application, Job
 from internship_agent.tracker import create_application
 

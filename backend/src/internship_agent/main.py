@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 from .db import init_db, make_engine
+from .runtime import prepare_data_dir
 from . import profile, jobs, document_api, operations, settings, review_api, apply_runner
 from .security import RedactingFilter
 
@@ -22,13 +23,6 @@ HOST = "127.0.0.1"
 PORT = 8000
 DASHBOARD_ORIGINS = ["http://127.0.0.1:3100", "http://localhost:3100"]
 PUBLIC_PATHS = {"/health"}
-
-
-def prepare_data_dir(path: Path) -> Path:
-    """data/ holds the DB, CV and browser profile, so it's private to the user."""
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.chmod(0o700)
-    return path
 
 
 def configure_logging(stream=None) -> None:

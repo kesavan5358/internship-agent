@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import BrowserContext, Locator, Page, sync_playwright
 
-from .apply_runner import SubmitOutcome
+from .apply_contracts import BAD_URL, SubmitOutcome, is_confirmed
 from .browser_forms import FormField, FormSnapshot
 
 BOARDS: dict[str, dict] = {
@@ -712,26 +712,54 @@ def _uncheck_follow_company(page: Page, board: str) -> None:
             pass
 
 
-def _check_submission_success(page: Page, board: str) -> bool:
+def _check_submission_success(page: Page, board: str, form_url: str) -> bool:
+    """Post-click check; vetoes mirror apply_contracts.is_confirmed, then board indicators."""
     cfg = BOARDS.get(board, {})
+    try:
+        body_text = page.inner_text("body").lower()
+    except Exception:
+        body_text = ""
+
+    blocker = detect_blocker(page, board)
+
+    try:
+        has_errors = page.locator(
+            "[aria-invalid=true]:visible, .error:visible, .field-error:visible, "
+            ".invalid-feedback:visible, .artdeco-inline-feedback--error:visible"
+        ).count() > 0
+    except Exception:
+        has_errors = True
+
+    try:
+        btn = _find_first_matching(page, cfg.get("submit_button", []))
+        submit_visible = btn is not None and btn.is_visible()
+    except Exception:
+        submit_visible = True
+
+    if is_confirmed(
+        form_url,
+        page.url,
+        body_text,
+        blocker=blocker,
+        has_errors=has_errors,
+        submit_visible=submit_visible,
+    ):
+        return True
+
+    if blocker or has_errors or submit_visible or BAD_URL.search(page.url or ""):
+        return False
+
     for ind in cfg.get("success_indicator", []):
-        try:
-            if ind.startswith("h") or ind.startswith("."):
+        if ind.startswith("h") or ind.startswith("."):
+            try:
                 loc = page.locator(ind)
                 if loc.count() > 0 and loc.first.is_visible():
                     return True
-            else:
-                body_text = page.inner_text("body").lower()
-                if ind.lower() in body_text:
-                    return True
-        except Exception:
-            pass
-    try:
-        body_text = page.inner_text("body").lower()
-        if any(w in body_text for w in ("application submitted", "your application was sent", "your application has been submitted")):
-            return True
-    except Exception:
-        pass
+            except Exception:
+                pass
+        else:
+            if ind.lower() in body_text:
+                return True
     return False
 
 
@@ -991,7 +1019,7 @@ def submit_board(
                 submit_btn.click()
                 target_page.wait_for_timeout(1000)
 
-                confirmed = _check_submission_success(target_page, board)
+                confirmed = _check_submission_success(target_page, board, job_url)
                 target_page.screenshot(path=str(receipt_to), full_page=True)
 
                 if confirmed:

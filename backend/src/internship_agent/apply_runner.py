@@ -3,7 +3,6 @@ import fcntl
 import hashlib
 import json
 from pathlib import Path
-import re
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -16,6 +15,7 @@ from sqlmodel import Session, func, select
 
 from . import board_apply, security
 from .application_preview import consume_approval, latest_preview, save_preview
+from .apply_contracts import SubmitOutcome, is_confirmed
 from .browser_forms import Adapter, detect_blocker, read_form
 from .db import utcnow
 from .models import Application, ApplicationEvent, ApplicationPreview, Approval, Document
@@ -30,55 +30,14 @@ class RunResult:
     reason: str
 
 
-@dataclass
-class SubmitOutcome:
-    status: str  # submitted, blocked, form_changed, unconfirmed, not_claimed, fill_failed
-    blocker: str | None
-    receipt_path: Path | None
-
-
 class RunnerBusy(Exception):
     pass
 
 
-# Graceful stop: the API lifespan/SIGTERM handler sets _stop; in_flight marks a claimed
-# submit so a signal lets the current application finish instead of abandoning it.
+# Graceful stop: the API lifespan/SIGTERM handler sets _stop; submit_in_progress lets a claimed click finish.
 _stop = threading.Event()
-in_flight = threading.Event()
+submit_in_progress = threading.Event()
 _thread: threading.Thread | None = None
-
-BAD_URL = re.compile(r"\b(login|log-in|signin|sign-in|sign_in|sso|oauth|error)\b", re.IGNORECASE)
-CONFIRM_URL = re.compile(
-    r"/(confirmation|confirmed|thank-?you|thanks|success|submitted|application-received)(?:[/?#.]|$)"
-    r"|[?&](submitted|success|applied)=(true|1)\b",
-    re.IGNORECASE,
-)
-CONFIRM_PHRASES = (
-    "thank you for applying",
-    "thanks for applying",
-    "application submitted",
-    "application received",
-    "application has been received",
-    "application has been submitted",
-    "we have received your application",
-    "we’ve received your application",
-    "we've received your application",
-    "your application has been submitted",
-    "your application has been received",
-)
-
-
-def is_confirmed(form_url, final_url, body_text, *, blocker, has_errors, submit_visible) -> bool:
-    """True only when the post-click page is a real confirmation, not the same form."""
-    if blocker or has_errors or submit_visible:
-        return False
-    final_url = final_url or ""
-    if BAD_URL.search(final_url):
-        return False
-    if final_url != form_url and CONFIRM_URL.search(final_url):
-        return True
-    text = (body_text or "").lower()
-    return any(phrase in text for phrase in CONFIRM_PHRASES)
 
 
 def _sha256_file(path: Path) -> str:
@@ -298,6 +257,8 @@ def submit_one(
         ok = consume_approval(session, approval.id, payload_sha256=payload_hash)
         if ok:
             claimed["v"] = True
+            # From here the click/commit may happen; a SIGTERM must let it finish.
+            submit_in_progress.set()
         return ok
 
     try:
@@ -672,14 +633,11 @@ def run_pending(
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     lock_path = root / ".apply-runner.lock"
     lock_file = open(lock_path, "w")
-    holds_in_flight = False
     try:
         try:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (BlockingIOError, OSError):
             raise RunnerBusy("Runner is busy")
-        in_flight.set()
-        holds_in_flight = True
 
         results: list[RunResult] = []
         handled_candidates: set[int] = set()
@@ -766,21 +724,22 @@ def run_pending(
 
             with Session(engine) as s:
                 app_obj = s.get(Application, candidate_id)
-                result = submit_one(
-                    s,
-                    app_obj,
-                    root=root,
-                    settings=settings,
-                    browser_submit=browser_submit,
-                    board_submit=board_submit,
-                )
+                try:
+                    result = submit_one(
+                        s,
+                        app_obj,
+                        root=root,
+                        settings=settings,
+                        browser_submit=browser_submit,
+                        board_submit=board_submit,
+                    )
+                finally:
+                    submit_in_progress.clear()
             results.append(result)
             handled_candidates.add(candidate_id)
 
         return results
     finally:
-        if holds_in_flight:
-            in_flight.clear()
         try:
             fcntl.flock(lock_file, fcntl.LOCK_UN)
         except Exception:
